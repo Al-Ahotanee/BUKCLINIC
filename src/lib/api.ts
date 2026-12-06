@@ -125,6 +125,7 @@ export interface SessionUser {
   phone: string | null;
   specialization: string | null;
   active: boolean;
+  must_change_password?: boolean;
 }
 
 export function initials(name: string): string {

@@ -15,6 +15,7 @@ export interface SessionUser {
   phone: string | null;
   specialization: string | null;
   active: boolean;
+  must_change_password: boolean;
 }
 
 function secret(): Uint8Array {
@@ -66,7 +67,8 @@ export async function getUser(): Promise<SessionUser | null> {
       phone: string | null;
       specialization: string | null;
       active: boolean;
-    }>("SELECT id, role, name, email, matric_no, phone, specialization, active FROM users WHERE id = $1", [
+      must_change_password: boolean;
+    }>("SELECT id, role, name, email, matric_no, phone, specialization, active, must_change_password FROM users WHERE id = $1", [
       payload.uid as number,
     ]);
     const u = rows[0];

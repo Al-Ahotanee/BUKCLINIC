@@ -100,6 +100,8 @@ interface AdminUser {
   specialization: string | null;
   active: boolean;
   created_at: string;
+  last_login_at?: string | null;
+  locked?: boolean;
 }
 
 export function AdminDash({ user, section }: { user: { name: string }; section: AdminSection }) {
@@ -279,6 +281,8 @@ function UsersPanel() {
   const [f, setF] = useState<{ name: string; email: string; specialization: string; password: string; role: StaffRole }>({ name: "", email: "", specialization: "", password: "", role: "doctor" });
   const [busy, setBusy] = useState(false);
   const [toToggle, setToToggle] = useState<AdminUser | null>(null);
+  const [toReset, setToReset] = useState<AdminUser | null>(null);
+  const [tempPw, setTempPw] = useState("");
 
   const load = useCallback(() => {
     api<{ users: AdminUser[] }>("/api/admin/users").then((r) => r.ok && setUsers(r.data.users));
@@ -300,6 +304,15 @@ function UsersPanel() {
     } else {
       toast.error(r.error);
     }
+  }
+
+  async function userAction(u: AdminUser, body: Record<string, unknown>, okMsg: string) {
+    const r = await api("/api/admin/users", { method: "PATCH", body: { id: u.id, ...body } });
+    if (!r.ok) return toast.error(r.error);
+    toast.success(okMsg);
+    setToReset(null);
+    setTempPw("");
+    load();
   }
 
   async function toggle(u: AdminUser) {
@@ -391,7 +404,8 @@ function UsersPanel() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      {u.matric_no || u.specialization || "—"}
+                      <div>{u.matric_no || u.specialization || "—"}</div>
+                      <div className="text-xs">Last login: {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never"}</div>
                     </TableCell>
                     <TableCell>
                       {u.active ? (
@@ -405,6 +419,16 @@ function UsersPanel() {
                       )}
                     </TableCell>
                     <TableCell className="text-right pr-4">
+                      {u.locked && (
+                        <Button variant="outline" size="sm" className="mr-2" onClick={() => userAction(u, { action: "unlock" }, "Account unlocked")}>
+                          Unlock
+                        </Button>
+                      )}
+                      {u.role !== "admin" && (
+                        <Button variant="outline" size="sm" className="mr-2" onClick={() => setToReset(u)}>
+                          Reset password
+                        </Button>
+                      )}
                       {u.role !== "admin" && (
                         <Button
                           variant={u.active ? "destructiveOutline" : "outline"}
@@ -470,6 +494,31 @@ function UsersPanel() {
               </Button>
             </AlertDialogFooter>
           </form>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Reset password dialog */}
+      <AlertDialog open={!!toReset} onOpenChange={(v) => !v && (setToReset(null), setTempPw(""))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset password for {toReset?.name}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Set a temporary password (min. 8 characters). The user must change it after logging in. Tell it to them in person.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input value={tempPw} onChange={(e) => setTempPw(e.target.value)} placeholder="Temporary password" autoComplete="off" />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Close</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={tempPw.length < 8}
+              onClick={(e) => {
+                e.preventDefault();
+                if (toReset) userAction(toReset, { action: "reset_password", password: tempPw }, "Password reset");
+              }}
+            >
+              Reset password
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 

@@ -51,8 +51,8 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Audit log viewer (admin menu "Audit log"): GET /api/admin/audit?q&action&before (50 per page), UI src/components/admin/audit-panel.tsx. Admin "Patients" menu added (PatientsPanel role=admin). Role management for all staff roles was already in Users (STAFF_ROLES)
 - [ ] (later) audit: log successful/failed logins; export audit CSV; report print view; wait-time statistics
 ### R8 — Security and account management (Dec 2026 continuation)
-- [ ] R8a: login audit (success + failure), account deactivate/reactivate, admin password reset, forced password change flag; lockout after repeated failures
-- [ ] R8b: audit CSV export, session/last-login display in admin Users
+- [x] R8a: migration 005_security (users.last_login_at, failed_logins, locked_until, must_change_password); login audits success/failure/blocked; lockout 15 min after 5 failures; admin Users: Reset password (temp password, forces change), Unlock, last-login display; activate/deactivate now audited; change-password audited and clears the flag; banner in app shell
+- [ ] R8b: audit CSV export (last-login display already done in R8a)
 ### R9 — Pharmacy stock (formulary + inventory)
 - [ ] R9a: migration 005 drugs + stock_movements tables, seeded common Nigerian formulary; admin/pharmacist CRUD + receive stock
 - [ ] R9b: dispensing deducts stock (blocks/warns when insufficient), low-stock + expiry alerts on pharmacy overview, drug picker (autocomplete) in doctor prescription

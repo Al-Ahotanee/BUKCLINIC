@@ -195,6 +195,16 @@ export const MIGRATIONS = [
       `CREATE UNIQUE INDEX IF NOT EXISTS uq_prescription_visit ON prescriptions (visit_id)`,
     ],
   },
+  {
+    id: "005_security",
+    // Login tracking, lockout after repeated failures, and forced password change after an admin reset.
+    statements: [
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INT NOT NULL DEFAULT 0`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */

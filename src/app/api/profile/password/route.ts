@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
 import { requireRole, json, fail } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
   }
 
   const hash = await bcrypt.hash(next, 10);
-  await query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, user!.id]);
+  await query("UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2", [hash, user!.id]);
+  await audit(user!, "change_password", "user", user!.id);
   return json({ ok: true });
 }

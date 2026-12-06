@@ -10,7 +10,7 @@ export async function GET() {
   const { error } = await requireRole("admin");
   if (error) return error;
   const users = await query(
-    "SELECT id, role, name, email, matric_no, phone, specialization, active, created_at FROM users ORDER BY role, name"
+    "SELECT id, role, name, email, matric_no, phone, specialization, active, created_at, last_login_at, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked FROM users ORDER BY role, name"
   );
   return json({ users });
 }
@@ -49,14 +49,35 @@ export async function POST(req: Request) {
   return json({ ok: true, id: rows[0].id }, 201);
 }
 
-// Activate / deactivate: { id, active }
+// PATCH actions: { id, active } activate/deactivate | { id, action: "reset_password", password } | { id, action: "unlock" }
 export async function PATCH(req: Request) {
   const { user, error } = await requireRole("admin");
   if (error) return error;
-  const b = (await req.json().catch(() => ({}))) as { id?: number; active?: boolean };
+  const b = (await req.json().catch(() => ({}))) as { id?: number; active?: boolean; action?: string; password?: string };
   const id = Number(b.id);
   if (!id) return fail("id required");
+  const target = (await query<{ role: string; email: string }>("SELECT role, email FROM users WHERE id = $1", [id]))[0];
+  if (!target) return fail("User not found", 404);
+
+  if (b.action === "reset_password") {
+    const pw = b.password || "";
+    if (pw.length < 8) return fail("Temporary password must be at least 8 characters");
+    const hash = await bcrypt.hash(pw, 10);
+    await query(
+      "UPDATE users SET password_hash = $1, must_change_password = TRUE, failed_logins = 0, locked_until = NULL WHERE id = $2",
+      [hash, id]
+    );
+    await audit(user!, "reset_password", "user", id, target.email);
+    return json({ ok: true });
+  }
+  if (b.action === "unlock") {
+    await query("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1", [id]);
+    await audit(user!, "unlock_user", "user", id, target.email);
+    return json({ ok: true });
+  }
+
   if (id === user!.id) return fail("You cannot deactivate your own account");
   await query("UPDATE users SET active = $1 WHERE id = $2", [!!b.active, id]);
+  await audit(user!, b.active ? "activate_user" : "deactivate_user", "user", id, target.email);
   return json({ ok: true });
 }

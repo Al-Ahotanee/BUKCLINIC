@@ -203,6 +203,14 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
 
         {/* Content */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+          {user.must_change_password && section !== "profile" && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+              <span>An administrator reset your password. Please choose a new password now.</span>
+              <button className="font-semibold underline" onClick={() => setSection("profile")}>
+                Change password
+              </button>
+            </div>
+          )}
           {user.role === "patient" && <StudentDash user={user} section={section as StudentSection} setSection={setSection} />}
           {user.role === "doctor" && <DoctorDash user={user} section={section as DoctorSection} setSection={setSection} />}
           {user.role === "admin" && <AdminDash user={user} section={section as AdminSection} />}
