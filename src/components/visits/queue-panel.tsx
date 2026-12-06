@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { CheckInSheet } from "./check-in-sheet";
 import { TriageSheet } from "./triage-sheet";
 import { NursingSheet } from "./nursing-notes";
+import { InvoiceSheet, type InvoiceTarget } from "@/components/billing/invoice-sheet";
 
 export const PRIORITY_CLS = {
   routine: "bg-muted text-muted-foreground",
@@ -36,6 +37,8 @@ export function QueuePanel({ role }: { role: Role }) {
   const [checkIn, setCheckIn] = useState(false);
   const [triage, setTriage] = useState<Visit | null>(null);
   const [notesFor, setNotesFor] = useState<Visit | null>(null);
+  const [billing, setBilling] = useState<InvoiceTarget>(null);
+  const canBill = role === "records" || role === "admin";
 
   const load = useCallback(() => {
     api<{ visits: Visit[] }>("/api/visits").then((r) => r.ok && setVisits(r.data.visits));
@@ -120,6 +123,7 @@ export function QueuePanel({ role }: { role: Role }) {
                     <Badge variant="outline" className={cn("border-0 text-[11px]", PRIORITY_CLS[v.priority])}>{PRIORITY_LABEL[v.priority]}</Badge>
                     <StatusPill status={v.status} />
                   </div>
+                  {canBill && v.status !== "cancelled" && <Button size="sm" variant="outline" onClick={() => setBilling({ visitId: v.id, patientName: v.patient_name })}>Bill</Button>}
                   {!closed && (
                     <div className="flex items-center gap-1.5">
                       {canTriage && <Button size="sm" variant="ghost" onClick={() => setNotesFor(v)}>Notes</Button>}
@@ -139,6 +143,7 @@ export function QueuePanel({ role }: { role: Role }) {
       )}
 
       <CheckInSheet open={checkIn} onOpenChange={setCheckIn} onDone={load} />
+      <InvoiceSheet target={billing} isAdmin={role === "admin"} onOpenChange={(o) => !o && setBilling(null)} />
       <NursingSheet visit={notesFor} canAdd onOpenChange={(o) => !o && setNotesFor(null)} />
       <TriageSheet visit={triage} onOpenChange={(o) => !o && setTriage(null)} onDone={load} />
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Package,
+import { Receipt, Package,
   Activity,
   BarChart3,
   CalendarDays,
@@ -42,6 +42,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StockPanel } from "@/components/pharmacy/stock-panel";
+import { BillingPanel } from "@/components/billing/billing-panel";
+import { PriceList } from "@/components/billing/price-list";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,11 +74,12 @@ import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "patients" | "stock" | "reports" | "audit" | "users" | "schedules" | "appointments";
+export type AdminSection = "overview" | "patients" | "stock" | "billing" | "reports" | "audit" | "users" | "schedules" | "appointments";
 export const ADMIN_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
   { key: "patients" as const, label: "Patients", icon: UserRound },
   { key: "stock" as const, label: "Drug stock", icon: Package },
+  { key: "billing" as const, label: "Billing", icon: Receipt },
   { key: "reports" as const, label: "Reports", icon: BarChart3 },
   { key: "audit" as const, label: "Audit log", icon: ScrollText },
   { key: "users" as const, label: "Users", icon: Users },
@@ -106,6 +109,19 @@ interface AdminUser {
   locked?: boolean;
 }
 
+function AdminBilling() {
+  const [tab, setTab] = useState<"invoices" | "prices">("invoices");
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Button size="sm" variant={tab === "invoices" ? "default" : "outline"} onClick={() => setTab("invoices")}>Invoices</Button>
+        <Button size="sm" variant={tab === "prices" ? "default" : "outline"} onClick={() => setTab("prices")}>Price list</Button>
+      </div>
+      {tab === "invoices" ? <BillingPanel isAdmin /> : <PriceList />}
+    </div>
+  );
+}
+
 export function AdminDash({ user, section }: { user: { name: string }; section: AdminSection }) {
   switch (section) {
     case "overview":
@@ -114,6 +130,8 @@ export function AdminDash({ user, section }: { user: { name: string }; section: 
       return <PatientsPanel role="admin" />;
     case "stock":
       return <StockPanel />;
+    case "billing":
+      return <AdminBilling />;
     case "reports":
       return <ReportsPanel />;
     case "audit":

@@ -62,8 +62,8 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] R10b: GET /api/followups?days=N (overdue 30 days back included; hidden once patient has a later visit) + FollowUpsPanel (menu "Follow-ups" for records, nurse, doctor). Patient portal already showed follow-up dates in My health record (R6)
 - [ ] (later) nursing notes inside the printable chart summary; SMS/WhatsApp reminder for follow-ups
 ### R11 — Billing and payments (clinic management)
-- [ ] R11a: migration 006 services (price list), invoices, invoice_items, payments; auto-add consultation/lab/drug charges per visit; cashier role OR records handles payment
-- [ ] R11b: receipts (printable), outstanding balances, daily revenue report + CSV
+- [x] R11a: migration 008_billing (services price list seeded with PLACEHOLDER prices, invoices, invoice_items, payments, drugs.unit_price). Records officer handles payment (no separate cashier role); admin sets prices/discounts, waives, voids, reopens. APIs: /api/billing/invoices (GET list, POST from visit_id: auto-charges consultation by visit type, lab tests, medical certificate, dispensed drugs with unit price), /invoices/[id] (GET, PATCH add_item|remove_item|refresh|set_discount|waive|void|reopen), /invoices/[id]/payments (POST, receipt no RCT-YYMM-00001), /api/billing/services (+ /[id]). UI src/components/billing/{invoice-sheet,billing-panel,price-list}.tsx; records menu "Billing", admin menu "Billing" (Invoices + Price list), "Bill" button on queue rows, drug price column in Drug stock
+- [ ] R11b: printable receipt + invoice (letterhead, .rx-print-area), daily revenue report (collected by method, outstanding) + CSV in admin Reports or Billing; patient portal "My bills" read-only (optional); refunds are NOT supported (void is blocked once a payment exists)
 ### R12 — Patient identity and printable reports
 - [ ] R12a: patient photo upload (stored as data URL, size capped), QR code on patient card (generate client-side, no new heavy dependency)
 - [ ] R12b: printable lab report, printable chart summary (A4), queue ticket print

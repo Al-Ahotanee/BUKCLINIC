@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, CalendarDays, ClipboardList, FlaskConical, Package, Pill, Sparkles, Stethoscope, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardList, FlaskConical, Package, Pill, Receipt, Sparkles, Stethoscope, Users } from "lucide-react";
 import { api, type SessionUser } from "@/lib/api";
 import { PORTAL_LABEL } from "@/lib/roles";
 import { StatCard } from "./stat-card";
@@ -10,10 +10,11 @@ import { QueuePanel } from "@/components/visits/queue-panel";
 import { LabWorklist } from "@/components/lab/lab-worklist";
 import { DispensingList } from "@/components/pharmacy/dispensing-list";
 import { StockPanel } from "@/components/pharmacy/stock-panel";
+import { BillingPanel } from "@/components/billing/billing-panel";
 import { FollowUpsPanel } from "@/components/visits/followups-panel";
 
 export type StaffRoleKey = "records" | "nurse" | "lab" | "pharmacist";
-export type StaffSection = "overview" | "patients" | "queue" | "lab" | "pharmacy" | "stock" | "followups";
+export type StaffSection = "overview" | "patients" | "queue" | "lab" | "pharmacy" | "stock" | "followups" | "billing";
 
 export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; label: string; icon: React.ComponentType<{ className?: string }> }>> = {
   records: [
@@ -21,6 +22,7 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
     { key: "queue", label: "Check-in & queue", icon: ClipboardList },
     { key: "patients", label: "Patients", icon: Users },
     { key: "followups", label: "Follow-ups", icon: CalendarClock },
+    { key: "billing", label: "Billing", icon: Receipt },
   ],
   nurse: [
     { key: "overview", label: "Overview", icon: Sparkles },
@@ -61,6 +63,7 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
   if (section === "pharmacy") return <DispensingList />;
   if (section === "stock") return <StockPanel />;
   if (section === "followups") return <FollowUpsPanel />;
+  if (section === "billing") return <BillingPanel isAdmin={false} />;
 
   if (section === "patients") {
     return (

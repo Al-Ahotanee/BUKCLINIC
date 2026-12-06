@@ -5,6 +5,7 @@ export type Drug = {
   form: string | null;
   reorder_level: number;
   active: boolean;
+  unit_price: number; // Naira per unit; 0 = not charged automatically
   stock: number; // units on hand (0 for roles that may not see quantities: use in_stock)
   in_stock: boolean;
 };

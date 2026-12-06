@@ -71,6 +71,18 @@ const DRUGS = [
 ];
 const DRUG_INSERT = `INSERT INTO drugs (name, form, reorder_level) VALUES ${DRUGS.map(([n, f, r]) => `('${esc(n)}','${esc(f)}',${r})`).join(",")} ON CONFLICT (name) DO NOTHING`;
 
+// Placeholder price list (Naira). The administrator edits these in Billing > Price list; they are NOT official BUK tariffs.
+const SERVICES = [
+  ["Consultation", "consultation", 1000], ["Follow-up consultation", "consultation", 500], ["Emergency consultation", "consultation", 2000],
+  ["Medical certificate", "document", 1500], ["Dressing / wound care", "procedure", 1000], ["Injection administration", "procedure", 300],
+  ["Full blood count (FBC)", "lab", 2500], ["Packed cell volume (PCV)", "lab", 500], ["ESR", "lab", 800], ["Blood group & Rh", "lab", 1000], ["Genotype", "lab", 1500],
+  ["Malaria parasite (MP) test", "lab", 700], ["Widal test", "lab", 1500], ["Urinalysis", "lab", 700], ["Urine microscopy, culture & sensitivity", "lab", 3000],
+  ["Stool microscopy", "lab", 800], ["HIV screening", "lab", 1000], ["Hepatitis B surface antigen", "lab", 1500],
+  ["Fasting blood sugar", "lab", 800], ["Random blood sugar", "lab", 700], ["Urea, electrolytes & creatinine", "lab", 4000], ["Liver function tests", "lab", 4500], ["Lipid profile", "lab", 4500],
+  ["Pregnancy test (urine)", "lab", 500], ["Sputum AFB", "lab", 1500], ["Chest X-ray", "lab", 5000], ["Abdominal ultrasound", "lab", 6000],
+];
+const SERVICE_INSERT = `INSERT INTO services (name, category, price) VALUES ${SERVICES.map(([n, c, p]) => `('${esc(n)}','${esc(c)}',${p})`).join(",")} ON CONFLICT (name) DO NOTHING`;
+
 export const MIGRATIONS = [
   {
     id: "001_baseline",
@@ -250,6 +262,34 @@ export const MIGRATIONS = [
         note_type TEXT NOT NULL DEFAULT 'observation' CHECK (note_type IN ('observation','procedure','medication_given','education','other')),
         note TEXT NOT NULL, created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
       `CREATE INDEX IF NOT EXISTS idx_nursing_visit ON nursing_notes (visit_id)`,
+    ],
+  },
+  {
+    id: "008_billing",
+    // Price list, one invoice per visit, line items, payments with receipt numbers. Money is NUMERIC(12,2) Naira.
+    statements: [
+      `CREATE TABLE IF NOT EXISTS services (
+        id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, category TEXT NOT NULL DEFAULT 'other',
+        price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (price >= 0), active BOOLEAN NOT NULL DEFAULT TRUE)`,
+      `ALTER TABLE drugs ADD COLUMN IF NOT EXISTS unit_price NUMERIC(12,2) NOT NULL DEFAULT 0`,
+      `CREATE TABLE IF NOT EXISTS invoices (
+        id SERIAL PRIMARY KEY, invoice_no TEXT UNIQUE, visit_id INT REFERENCES visits(id) ON DELETE SET NULL,
+        patient_id INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','partial','paid','waived','void')),
+        discount NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (discount >= 0), note TEXT,
+        created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_invoice_visit ON invoices (visit_id) WHERE status <> 'void'`,
+      `CREATE TABLE IF NOT EXISTS invoice_items (
+        id SERIAL PRIMARY KEY, invoice_id INT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE, description TEXT NOT NULL,
+        qty INT NOT NULL DEFAULT 1 CHECK (qty > 0), unit_price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
+        source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('consultation','lab','drug','document','manual')))`,
+      `CREATE TABLE IF NOT EXISTS payments (
+        id SERIAL PRIMARY KEY, invoice_id INT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE, receipt_no TEXT UNIQUE,
+        amount NUMERIC(12,2) NOT NULL CHECK (amount > 0), method TEXT NOT NULL CHECK (method IN ('cash','pos','transfer')),
+        reference TEXT, received_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE INDEX IF NOT EXISTS idx_invoice_items ON invoice_items (invoice_id)`,
+      `CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments (invoice_id)`,
+      SERVICE_INSERT,
     ],
   },
 ];

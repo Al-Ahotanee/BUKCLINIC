@@ -23,6 +23,7 @@ export function StockPanel() {
   const [action, setAction] = useState<Action>(null);
   const [history, setHistory] = useState<{ drug: Drug; rows: StockMovement[] } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [priceFor, setPriceFor] = useState<Drug | null>(null);
 
   const load = useCallback(() => {
     api<{ drugs: Drug[] }>("/api/pharmacy/drugs?all=1").then((r) => r.ok && setDrugs(r.data.drugs));
@@ -73,13 +74,14 @@ export function StockPanel() {
       ) : (
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground"><tr><th className="p-2.5">Drug</th><th className="p-2.5">On hand</th><th className="p-2.5">Re-order at</th><th className="p-2.5">Status</th><th className="p-2.5 text-right">Actions</th></tr></thead>
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground"><tr><th className="p-2.5">Drug</th><th className="p-2.5">On hand</th><th className="p-2.5">Re-order at</th><th className="p-2.5">Price ₦</th><th className="p-2.5">Status</th><th className="p-2.5 text-right">Actions</th></tr></thead>
             <tbody>
               {shown.map((d) => (
                 <tr key={d.id} className={`border-t ${d.active ? "" : "opacity-50"}`}>
                   <td className="p-2.5 font-medium">{d.name}</td>
                   <td className="p-2.5 tabular-nums">{d.stock}</td>
                   <td className="p-2.5 tabular-nums text-muted-foreground">{d.reorder_level}</td>
+                  <td className="p-2.5 tabular-nums"><button className="underline decoration-dotted" onClick={() => setPriceFor(d)} aria-label={`Set price for ${d.name}`}>{d.unit_price > 0 ? d.unit_price : "set"}</button></td>
                   <td className="p-2.5">
                     {d.stock <= 0 ? <Badge variant="destructive">Out</Badge> : d.stock <= d.reorder_level ? <Badge className="bg-amber-500 text-white hover:bg-amber-500">Low</Badge> : <Badge variant="secondary">OK</Badge>}
                   </td>
@@ -96,6 +98,7 @@ export function StockPanel() {
       )}
 
       {action && <MovementDialog key={`${action.drug.id}-${action.kind}`} action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); load(); }} />}
+      {priceFor && <PriceDialog key={priceFor.id} drug={priceFor} onClose={() => setPriceFor(null)} onDone={() => { setPriceFor(null); load(); }} />}
       {adding && <AddDrugDialog onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
 
       <Dialog open={!!history} onOpenChange={(v) => !v && setHistory(null)}>
@@ -184,6 +187,32 @@ function AddDrugDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
             <div className="space-y-1.5"><Label htmlFor="dr">Re-order level</Label><Input id="dr" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></div>
           </div>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PriceDialog({ drug, onClose, onDone }: { drug: Drug; onClose: () => void; onDone: () => void }) {
+  const [price, setPrice] = useState(String(drug.unit_price || ""));
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await api(`/api/pharmacy/drugs/${drug.id}`, { method: "PATCH", body: { unit_price: Number(price || 0) } });
+    setBusy(false);
+    if (!r.ok) return toast.error(r.error);
+    toast.success("Price saved");
+    onDone();
+  }
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Unit price — {drug.name}</DialogTitle></DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <p className="text-xs text-muted-foreground">Naira per unit (tablet, vial, bottle…). Dispensed quantities are added to the patient&apos;s invoice at this price. Leave 0 to not charge.</p>
+          <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" aria-label="Unit price" />
+          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

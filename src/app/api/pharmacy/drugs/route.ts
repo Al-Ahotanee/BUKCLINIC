@@ -6,7 +6,7 @@ import type { Drug } from "@/lib/pharmacy-types";
 
 export const dynamic = "force-dynamic";
 
-export const DRUG_SQL = `SELECT d.id, d.name, d.form, d.reorder_level, d.active, COALESCE(SUM(m.qty),0)::int AS stock
+export const DRUG_SQL = `SELECT d.id, d.name, d.form, d.reorder_level, d.active, d.unit_price::float8 AS unit_price, COALESCE(SUM(m.qty),0)::int AS stock
   FROM drugs d LEFT JOIN stock_movements m ON m.drug_id = d.id`;
 
 // Formulary with stock. Doctors get names + availability only (for the prescription picker); pharmacy/admin get quantities.
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     where.push(`d.name ILIKE $${args.length}`);
   }
   const rows = await query<Omit<Drug, "in_stock">>(`${DRUG_SQL} ${where.length ? "WHERE " + where.join(" AND ") : ""} GROUP BY d.id ORDER BY d.name`, args);
-  const drugs: Drug[] = rows.map((r) => ({ ...r, stock: manager ? r.stock : 0, reorder_level: manager ? r.reorder_level : 0, in_stock: r.stock > 0 }));
+  const drugs: Drug[] = rows.map((r) => ({ ...r, stock: manager ? r.stock : 0, reorder_level: manager ? r.reorder_level : 0, unit_price: manager ? r.unit_price : 0, in_stock: r.stock > 0 }));
   return json({ drugs });
 }
 
