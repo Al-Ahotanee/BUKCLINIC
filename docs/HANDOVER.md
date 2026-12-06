@@ -1,44 +1,31 @@
-# HANDOVER PROMPT (paste into another LLM agent)
+# HANDOVER PROMPT (paste this whole file into another LLM agent)
 
-You are continuing work on **Al-Ahotanee/BUKCLINIC** — the Bayero University Kano Clinic appointment
-platform (Next.js 16 App Router, React 19, TypeScript, Tailwind 4, shadcn/ui, Neon Postgres with an
-embedded PGlite fallback, JWT cookie auth).
+You are continuing work on **Al-Ahotanee/BUKCLINIC**: a web-based Patient Registration, Medical Records and
+Consultation Management System for the Bayero University Kano (BUK) Clinic.
+Stack: Next.js 16 App Router, React 19, TypeScript, Tailwind 4, shadcn/ui, Neon Postgres (embedded PGlite when
+`DATABASE_URL` is unset), JWT cookie auth (jose), Jitsi video (JaaS tokens in `src/lib/jitsi.ts`).
 
-## Goals from the owner (SG)
-1. Re-skin the UI with BUK branding: official colour **Turquoise Blue**, BUK logo and BUK images.
-2. Add online consultation + chat + video calls using the **free Jitsi** API (meet.jit.si, IFrame API).
-3. Push to GitHub in **small batches** so partial progress is never lost.
+## How to work
+1. Read `docs/SYSTEM_DESIGN.md` (modules, roles, workflow, data model) and `docs/TODO.md`.
+2. Do the first unchecked batch in TODO.md. After each batch: run `npx tsc --noEmit` and `npx eslint <changed files>`,
+   tick the TODO items, add notes below, commit and push to `main`. Push small batches so partial work is never lost.
+3. Never commit secrets. The owner supplies a GitHub token when needed; use it only in the push command.
+4. Brand: BUK Turquoise Blue (#0E8FAE), crest and campus photos in `public/brand/`, constants in `src/lib/brand.ts`.
+5. Local test: `mkdir -p db && DATABASE_URL= npx next dev` uses the embedded database with demo data
+   (logins are listed in `src/lib/demo-seed.ts`). `next build` needs internet for Google Fonts.
 
-## Rules
-- Read `docs/TODO.md` first; do the first unchecked batch; tick items as you finish; commit + push each batch.
-- Never commit secrets. Ask the owner for a GitHub token if you need to push; do not store it in the repo.
-- Keep `npm run build` and `npm run lint` passing before each push.
+## Conventions
+- Database access only through `query()` in `src/lib/db.ts`. Schema changes go in `src/lib/schema.ts` as a NEW migration
+  (never edit an applied one). Migrations run automatically; they must be idempotent.
+- Every API route calls `requireRole(...)` first; patients may only read their own data; private doctor notes never go to patients.
+- Types shared by client and server live in `src/lib/*-types.ts` (no server imports).
+- Print layouts use the `.rx-print-area` pattern in `globals.css` (white sheet, `window.print()`).
+- Use `type X = {...}` not `interface` for row types passed to `query<T>()` (index-signature constraint).
 
-## Brand facts
-- Official colour: Turquoise Blue. Logo: https://buk.edu.ng/sites/default/files/inline-images/buk-logo.png
-- Hero image: https://buk.edu.ng/sites/default/files/2020-12/DJI_00302.jpg
-- Run `npm run assets` on a machine with internet to download these into `public/brand/`.
-- Components fall back local file → remote URL → inline SVG crest.
+## Known facts
+- The app was originally appointment-only with roles student/doctor/admin; the redesign (Dec 2026) turns it into a full
+  clinic record system. Roles after migration: patient, records, nurse, doctor, lab, pharmacist, admin.
+- Owner's earlier requests are all done: BUK branding, Jitsi video/chat, consultation records, formal prescription form.
 
-## Status
-See the checklist in docs/TODO.md and `git log` for the latest completed batch.
-
-## Batch 4 notes (Jitsi)
-- Room name is generated at booking (appointments.room, unguessable). It is only returned by GET /api/consultations/[id] to the student/doctor on that appointment, inside the join window.
-- Public meet.jit.si may require a moderator login or limit embedded use; set NEXT_PUBLIC_JITSI_DOMAIN to a self-hosted Jitsi or JaaS-compatible domain if so.
-- Batch 5 done: chat "Start video call" button, polish, README. Remaining: verify on a deployed build with two accounts; optional extra polish (charts in admin dash).
-
-## Fixes after first deploy test (Nov 26)
-- Jitsi `membersOnly` error: public meet.jit.si makes the first person sign in as moderator. Added JaaS (8x8 free tier) support: `src/lib/jitsi.ts` signs an RS256 JWT server-side (doctor = moderator). Set JAAS_APP_ID, JAAS_KID, JAAS_PRIVATE_KEY in Vercel; without them it falls back to the public server with an on-screen hint.
-- 404s on /brand/buk-logo.png and buk-campus.jpg: official files were never committed (sandbox cannot reach buk.edu.ng). Added local SVG logo + campus illustration (placeholders, not the official crest) and pointed `src/lib/brand.ts` at them. To use official artwork: add PNG/JPG to public/brand and edit brand.ts.
-- Admin dashboard: charts retinted to BUK turquoise, new Consultation type card, Online badge in the all-appointments table.
-
-## Real BUK assets (Nov 26)
-- Real crest (public/brand/buk-logo.png, 80x80), aerial campus (buk-campus-aerial.jpg) and main building (buk-campus-building.jpg) supplied by the user are now in use; SVGs remain as fallbacks. Source images are only 474x266, so higher-resolution originals would look sharper. Favicon now uses the crest.
-
-## Consultation records + prescriptions (Nov 26) — DONE, needs a real-browser check
-- Tables consultation_records and prescriptions are created automatically on first use (src/lib/records-schema.ts); also in migrate.mjs, neon-setup.sql, demo-seed.ts.
-- Doctor: Appointments > "Consultation record" opens a side sheet (Consultation, Diagnosis & plan, Prescription tabs). "Save record" keeps it private; "Save & send prescription" needs a diagnosis and at least one medicine, releases it to the student and posts an in-app message. Private notes never leave the doctor side.
-- Student: sidebar "Prescriptions" lists sent prescriptions; opening one shows the formal letterhead form (src/components/consultation/prescription-sheet.tsx) with Print / Save as PDF (print CSS at the end of globals.css).
-- API-tested against the embedded database (access control, validation, message). The UI itself was only type-checked and linted, not viewed in a browser.
-- Ideas: doctor-side list of issued prescriptions, QR/verification code on the form, open the record sheet from the video call page.
+## Status log (newest last; add a line per batch)
+- R0: audit and planning docs written.

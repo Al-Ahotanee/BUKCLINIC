@@ -1,40 +1,45 @@
-# BUK Clinic — Work Plan (update after every batch)
+# BUK Clinic — Work Plan (update after EVERY batch, then commit + push)
 
 Legend: [x] done · [ ] pending · [~] in progress
 
-## Batch 0 — Planning
-- [x] Clone repo, audit stack (Next.js 16, Tailwind 4, shadcn, Neon/PGlite)
-- [x] Identify BUK brand: official colour = Turquoise Blue (BUK Communication Policy §5.14)
-- [x] TODO.md + HANDOVER.md + asset fetch script
+Project topic: **Design and Implementation of a Web-Based Patient Registration, Medical Records and Consultation
+Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. Handover prompt: `docs/HANDOVER.md`.
 
-## Batch 1 — BUK theme
-- [x] globals.css: BUK Turquoise Blue tokens (light + dark)
-- [x] Logo component: BUK crest (local → remote → SVG fallback)
-- [x] layout.tsx themeColor, icon.svg recoloured
+## Done before the redesign (Nov 2026)
+- [x] BUK Turquoise theme, real crest + campus photos, landing/auth pages
+- [x] Appointments (student books, doctor schedules, slot rules), chat messages
+- [x] Online consultation with Jitsi (JaaS tokens, doctor = moderator), pre-call camera test
+- [x] Doctor consultation record + prescription, formal printable prescription form, student Prescriptions page
+- [x] Admin dashboard (users, schedules, appointments, charts)
 
-## Batch 2 — BUK imagery and pages
-- [x] Landing hero + online-consultation band with BUK campus image
-- [x] Auth shell uses crest + campus imagery (navbar/footer inherit new Logo)
-
-## Batch 3 — Database for consultations
-- [x] appointments.mode (in_person|online) + appointments.room (Jitsi room name)
-- [x] ALTER TABLE ... ADD COLUMN IF NOT EXISTS in migrate.mjs, neon-setup.sql, demo-seed.ts; POST /api/appointments accepts mode
-
-## Batch 4 — Jitsi video consultation
-- [x] src/components/consultation/jitsi-room.tsx (Jitsi IFrame API, meet.jit.si; domain via NEXT_PUBLIC_JITSI_DOMAIN)
-- [x] API: GET /api/consultations/[id] (participants only; room released 15 min before slot to 90 min after), POST {action:"end"} (doctor)
-- [x] Booking flow: student chooses In-person or Online
-- [x] Doctor + student dashboards: "Join video call" button + Online badge, call page /dashboard/call/[id]
-- [ ] Verify on a deployed build with two real accounts (sandbox could not run `next build`: Google Fonts blocked; tsc + eslint on new files are clean)
-
-## Batch 5 — Chat + polish
-- [x] Messages: "Start video call" button inside thread
-- [x] Dashboard UI polish with BUK theme (turquoise header rule, stat card accent)
-- [x] README update, final HANDOVER update
-
-- [x] Pre-call camera & microphone test (call page, before the room opens)
-
-## Feature: consultation records + prescriptions (started Nov 26)
-- [x] Batch 6: DB tables (consultation_records, prescriptions; created lazily via ensureRecordsSchema + in migrate.mjs / neon-setup.sql / demo-seed.ts) and APIs (/api/records/[appointmentId], /api/prescriptions, /api/prescriptions/[appointmentId])
-- [x] Batch 7: doctor record form (complaint, vitals, examination, diagnosis, plan, private notes, prescription rows, save / send) + formal printable prescription sheet component
-- [x] Batch 8: student "Prescriptions" section (list + view + print/save as PDF), sent-notification message, polish, docs
+## Redesign roadmap (in order; do the first unchecked batch)
+### R0 — Audit and planning
+- [x] Audit repo, write docs/SYSTEM_DESIGN.md, rewrite TODO and HANDOVER
+### R1 — Foundation: migrations, roles, core tables
+- [ ] src/lib/schema.ts versioned migrations, run automatically from db.ts (replaces manual SQL)
+- [ ] Roles: rename `student` -> `patient`; add `records`, `nurse`, `lab`, `pharmacist`
+- [ ] New tables: patients (+ backfill from existing users), visits, triage, diagnoses, icd10_codes, lab_requests, medical_certificates, referrals, immunizations, audit_log
+- [ ] Demo staff accounts in demo-seed.ts; audit helper src/lib/audit.ts
+- [ ] Dashboard shell supports every role (nav per role, role labels)
+### R2 — Patient registration module (records officer)
+- [ ] API: POST/GET /api/patients, GET/PATCH /api/patients/[id], search by name / patient no / matric no
+- [ ] UI: Register patient form, patient search list, patient profile (biodata, next of kin, allergies, chronic conditions)
+- [ ] Printable patient card; portal account linking; patient self-registration creates a patient record
+### R3 — Visits, queue and triage
+- [ ] Check-in (walk-in or from appointment), daily queue with queue numbers and priority
+- [ ] Nurse triage form (vitals, BMI auto, pain score), send to doctor
+### R4 — Consultation (doctor) on top of visits
+- [ ] Doctor queue, SOAP consultation, ICD-10 diagnosis picker, link existing record/prescription to visit_id
+- [ ] Lab requests from consultation, referral letter, medical certificate (printable)
+### R5 — Laboratory and pharmacy
+- [ ] Lab worklist and result entry; results visible to doctor and patient
+- [ ] Pharmacy worklist, dispensing of sent prescriptions
+### R6 — Medical record (patient chart) and portal
+- [ ] Chart: timeline of visits, vitals trend chart, diagnoses, prescriptions, labs, immunisations, certificates
+- [ ] Patient portal: my record summary, lab results, certificates, immunisations
+### R7 — Reports, audit and admin
+- [ ] Reports: visits per day, top diagnoses, category and gender split, doctor workload, CSV export
+- [ ] Audit log viewer, role management for all staff roles
+### R8 — Polish and documentation
+- [ ] Landing page copy for the new system scope, README, user manual, ERD / use-case / flow diagrams for the project report
+- [ ] Verify everything on a deployed build with one account per role
