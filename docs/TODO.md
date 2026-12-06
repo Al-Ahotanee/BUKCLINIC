@@ -81,6 +81,12 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Verification evidence quoted in Chapter 4: 37/37 e2e pass on a fresh DB + measured median API times (2.3-76 ms); privacy checks highlighted
 - [ ] (optional polish before printing) fill the blank name/matric/supervisor fields on the cover and certification pages; supervisor name in the acknowledgements; adjust the department/faculty line if your unit differs; confirm the seeded-price caveat if the clinic tariff is set
 
+### R16 — Live deep UAT (Dec 2026)
+- [x] scripts/uat-deep.sh: deep acceptance suite (179 checks, run after e2e.sh on the same DB) — auth hardening (lockout 429 + admin unlock + deactivate), self-registration validation, patient registration (duplicates, field-level role limits, photo rules), appointments (double-book, past date, cancel), visits (duplicate check-in, triage ranges, priority, queue-board privacy), consultation (ICD-10, certificate/referral numbering, rx send rules), lab (collect/result, double result), pharmacy (over-dispense, negative qty, ledger math), billing (auto-charges, payment/discount/void rules, waive/reopen, price-list roles), admin (staff create, reset-password flow, report range rules, CSV, schedule overlap), messaging, notifications, settings, follow-ups. 179/179 on the production build.
+- [x] Browser walkthrough (agent-browser, headless Chromium): 7 roles + 4 public pages, 40+ screens, ~60 interactions, full visit lifecycle once entirely through the UI, 50 screenshots — 0 console errors, 0 page errors.
+- [x] Verdict: PASS (37 e2e + 179 deep = 216/216). Findings: 6 low/info observations (docs/UAT.md) — F-01 lab result before collection (process gap), F-02 rx send needs same-request diagnosis (API contract), F-03 optional patient sex, F-04 settings silent truncation, F-05 report range swap, F-06 consultation tab strip overlay. None blocking; deliverable: BUK_Clinic_UAT_Report.docx (+ PDF, + uat-screenshots/).
+- [ ] (future maintenance release) fix F-01 (require collected before result) and F-06 (tab strip z-order); decide F-03 policy; document F-02 API contract
+
 ## Nice-to-haves after the redesign (not blocking)
 - Low-stock count on pharmacist overview; per-batch expiry tracking; dispensing history report
 - SMS/WhatsApp reminders (needs a messaging gateway)
