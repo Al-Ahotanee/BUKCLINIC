@@ -30,3 +30,4 @@ Stack: Next.js 16 App Router, React 19, TypeScript, Tailwind 4, shadcn/ui, Neon 
 ## Status log (newest last; add a line per batch)
 - R0: audit and planning docs written.
 - R1 (done): migrations framework (src/lib/migrations.mjs, auto-run in db.ts), roles renamed/added, core clinic tables, demo staff, StaffDash placeholder overview. Column names `appointments.student_id` / `consultation_records.student_id` still mean "patient user id" (not renamed to avoid a risky migration). Appointments and online consultation still work on users, not on patients; visits link both.
+- R2 (done): patient registration. Server helpers in src/lib/patients.ts (validation, columns), shared types/option lists in src/lib/patients-types.ts, UI in src/components/patients/*. PatientsPanel is reused by records, nurse and doctor dashboards (role decides edit rights).

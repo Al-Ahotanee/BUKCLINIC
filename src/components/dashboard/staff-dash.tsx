@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, FlaskConical, Pill, Sparkles, Stethoscope, UserPlus, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, FlaskConical, Pill, Sparkles, Stethoscope, Users } from "lucide-react";
 import { api, type SessionUser } from "@/lib/api";
 import { PORTAL_LABEL } from "@/lib/roles";
 import { StatCard } from "./stat-card";
+import { PatientsPanel } from "@/components/patients/patients-panel";
 
 export type StaffRoleKey = "records" | "nurse" | "lab" | "pharmacist";
-export type StaffSection = "overview";
+export type StaffSection = "overview" | "patients";
 
 export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; label: string; icon: React.ComponentType<{ className?: string }> }>> = {
-  records: [{ key: "overview", label: "Overview", icon: Sparkles }],
-  nurse: [{ key: "overview", label: "Overview", icon: Sparkles }],
+  records: [
+    { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "patients", label: "Patients", icon: Users },
+  ],
+  nurse: [
+    { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "patients", label: "Patients", icon: Users },
+  ],
   lab: [{ key: "overview", label: "Overview", icon: Sparkles }],
   pharmacist: [{ key: "overview", label: "Overview", icon: Sparkles }],
 };
@@ -19,8 +26,6 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
 // Modules planned for each role (see docs/TODO.md). Marked as they are delivered.
 const MODULES: Record<StaffRoleKey, Array<{ icon: React.ComponentType<{ className?: string }>; title: string; desc: string }>> = {
   records: [
-    { icon: UserPlus, title: "Patient registration", desc: "Register patients, issue patient numbers, record next of kin and allergies." },
-    { icon: Users, title: "Patient search and records", desc: "Find a patient by name, number or matric number." },
     { icon: ClipboardList, title: "Check-in and queue", desc: "Open a visit and manage today's waiting list." },
   ],
   nurse: [
@@ -31,12 +36,23 @@ const MODULES: Record<StaffRoleKey, Array<{ icon: React.ComponentType<{ classNam
   pharmacist: [{ icon: Pill, title: "Dispensing", desc: "See prescriptions sent by doctors and mark them as dispensed." }],
 };
 
-export function StaffDash({ user }: { user: SessionUser; section: StaffSection; setSection: (s: StaffSection) => void }) {
+export function StaffDash({ user, section }: { user: SessionUser; section: StaffSection; setSection: (s: StaffSection) => void }) {
   const role = user.role as StaffRoleKey;
   const [s, setS] = useState<{ patients: number; visits_today: number; waiting: number; appointments_today: number } | null>(null);
   useEffect(() => {
     api<{ patients: number; visits_today: number; waiting: number; appointments_today: number }>("/api/clinic/summary").then((r) => r.ok && setS(r.data));
   }, []);
+
+  if (section === "patients") {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          {role === "records" ? "Register patients and keep their biodata up to date." : "Look up a patient and update clinical information such as allergies and blood group."}
+        </p>
+        <PatientsPanel role={user.role} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -51,7 +67,7 @@ export function StaffDash({ user }: { user: SessionUser; section: StaffSection; 
         <StatCard icon={CalendarDays} label="Appointments today" value={s?.appointments_today ?? 0} loading={!s} />
       </div>
       <div className="rounded-xl border bg-card p-5">
-        <h3 className="font-semibold">Your modules</h3>
+        <h3 className="font-semibold">Coming next for your role</h3>
         <p className="mb-4 text-sm text-muted-foreground">Being added in stages. Each one appears in the menu as soon as it is ready.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {MODULES[role].map((m) => (

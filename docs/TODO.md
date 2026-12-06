@@ -23,9 +23,10 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Dashboard shell supports every role; staff overview with live counts (/api/clinic/summary); admin can create any staff role
 - [x] Self-registration now also creates the patient record
 ### R2 — Patient registration module (records officer)
-- [ ] API: POST/GET /api/patients, GET/PATCH /api/patients/[id], search by name / patient no / matric no
-- [ ] UI: Register patient form, patient search list, patient profile (biodata, next of kin, allergies, chronic conditions)
-- [ ] Printable patient card; portal account linking; patient self-registration creates a patient record
+- [x] API: GET/POST /api/patients (search by name, patient no, matric/staff no, phone; duplicate detection by ID no and name+DOB), GET/PATCH /api/patients/[id] (records/admin all fields, nurse/doctor clinical fields only), GET /api/patients/me
+- [x] UI: Patients section for records, nurse and doctor (search, registration/edit sheet, profile with Biodata / Medical info / Next of kin tabs)
+- [x] Printable patient card (src/components/patients/patient-card.tsx); optional portal login created at registration; audit log entries for register/view/update/search
+- [ ] (later) patient photo upload, QR/barcode on the card, admin "Patients" menu entry
 ### R3 — Visits, queue and triage
 - [ ] Check-in (walk-in or from appointment), daily queue with queue numbers and priority
 - [ ] Nurse triage form (vitals, BMI auto, pain score), send to doctor

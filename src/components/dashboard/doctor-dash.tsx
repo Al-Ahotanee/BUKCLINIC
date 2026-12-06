@@ -13,6 +13,7 @@ import {
   Search,
   Sparkles,
   UserRound,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatDate, formatDatePlain, formatTime, initials, relativeDay, todayISO, type Appointment, type SessionUser } from "@/lib/api";
@@ -36,12 +37,14 @@ import { Messages } from "./messages";
 import { StatusBadge } from "./student-dash";
 import { JoinCallButton, ModeBadge } from "@/components/consultation/join-call-button";
 import { RecordSheet } from "@/components/consultation/record-sheet";
+import { PatientsPanel } from "@/components/patients/patients-panel";
 import { cn } from "@/lib/utils";
 
-export type DoctorSection = "overview" | "appointments" | "messages";
+export type DoctorSection = "overview" | "appointments" | "patients" | "messages";
 export const DOCTOR_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
   { key: "appointments" as const, label: "Appointments", icon: CalendarDays },
+  { key: "patients" as const, label: "Patients", icon: Users },
   { key: "messages" as const, label: "Messages", icon: MessageSquareText },
 ];
 
@@ -63,6 +66,7 @@ export function DoctorDash({
 
   if (section === "overview") return <DoctorOverview user={user} setSection={setSection} />;
   if (section === "appointments") return <DocAppts />;
+  if (section === "patients") return <PatientsPanel role="doctor" />;
   return (
     <div>
       <p className="mb-4 text-sm text-muted-foreground">Conversations with your students. Replies are private and one-to-one.</p>
