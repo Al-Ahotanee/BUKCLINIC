@@ -31,13 +31,13 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Check-in (walk-in, follow-up, emergency, or from today's booked appointment): POST /api/visits, GET /api/visits/expected; queue numbers per day; duplicate open check-in blocked
 - [x] Daily queue (GET /api/visits, sorted emergency > urgent > routine then queue no.) — QueuePanel in src/components/visits, shown to records + nurse as "Check-in & queue" / "Queue & triage", auto-refresh 15 s
 - [x] Nurse triage (PUT /api/visits/[id]/triage): vitals with range validation, BMI auto, abnormal-vital warnings, priority, "Save & send to doctor" sets status waiting_doctor
-- [ ] (later) show the queue to doctors (done in R4 with consultation) and to admin; SMS/print queue ticket
+- [x] (doctor queue done in R4; admin "Today's queue" menu added in R14; printable queue ticket in R12b; SMS reminders remain out of scope — no messaging gateway)
 ### R4 — Consultation (doctor) on top of visits
 - [x] Doctor queue ("Patient queue" in doctor menu), visit-based consultation sheet (notes/SOAP, ICD-10 diagnosis picker, prescription, lab requests); migration 004 makes consultation_records/prescriptions visit-keyed (appointment_id + student_id now optional)
 - [x] Lab requests from consultation (POST/DELETE /api/consultation/[visitId]/labs); results display in the consultation when the lab completes (R5 writes them)
 - [x] R4b: referral letter + medical certificate: doctor "Docs" tab in the consultation sheet; POST/GET /api/consultation/[visitId]/documents, GET /api/documents/[kind]/[id]; printable sheets (src/components/consultation/clinic-documents.tsx); numbers MC-YYMM-00001 / REF-YYMM-00001
 - [x] R4c: printable visit prescription: GET /api/prescriptions/visit/[visitId]; PrescriptionDialog takes `visitId`; "View / print prescription" button in the Rx tab
-- [ ] (later) show certificates/referrals in the patient portal (R6) and let records/nurse reprint them
+- [x] (certificates/referrals in the patient portal done in R6 Documents tab; doctor/nurse/admin reprint them from the chart's Documents tab — the records desk is intentionally chart-less, so it cannot reprint)
 ### R5 — Laboratory and pharmacy
 - [x] Lab worklist (lab menu "Lab worklist"): collect sample, enter result (value, unit, reference range, flag, comment); GET /api/lab/requests, PATCH /api/lab/requests/[id]; results show in the doctor's consultation Labs tab
 - [x] Pharmacy dispensing (pharmacist menu "Dispensing"): GET /api/pharmacy/prescriptions, PATCH .../[id] action dispense; allergy warning; completes the visit
@@ -56,7 +56,7 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 ### R9 — Pharmacy stock (formulary + inventory)
 - [x] R9a: migration 006_pharmacy_stock: drugs (47 seeded common drugs) + stock_movements ledger (stock = SUM(qty)); APIs /api/pharmacy/drugs (GET for doctor/pharmacist/admin, POST), /drugs/[id] PATCH, /api/pharmacy/stock (GET alerts or ?drug_id history, POST receive|adjust); UI src/components/pharmacy/stock-panel.tsx (pharmacist + admin menu "Drug stock")
 - [x] R9b: dispensing takes optional lines [{drug_id, qty}] and deducts stock (409 if insufficient); dispensing list has per-item formulary + qty inputs; doctor prescription drug field autocompletes from formulary (datalist, shows in/out of stock); low-stock and expiry alert banners in stock panel
-- [ ] (later) low-stock count on pharmacist overview; per-batch expiry tracking (alerts now use the received batch's expiry while the drug has any stock); dispensing history report
+- [ ] (future nice-to-have, not blocking: low-stock count on pharmacist overview; per-batch expiry tracking; dispensing history report — the stock panel already has low-stock/expiry alerts and per-drug movement history)
 ### R10 — Nursing and follow-up
 - [x] R10a: migration 007_nursing_notes; GET/POST /api/visits/[id]/nursing (nurse/admin add, doctor read; append-only, never patients); UI src/components/visits/nursing-notes.tsx ("Notes" button on nurse queue rows, read-only "Nursing" tab in doctor consultation). Types: nurse types: observation/procedure/medication_given/education/other
 - [x] R10b: GET /api/followups?days=N (overdue 30 days back included; hidden once patient has a later visit) + FollowUpsPanel (menu "Follow-ups" for records, nurse, doctor). Patient portal already showed follow-up dates in My health record (R6)

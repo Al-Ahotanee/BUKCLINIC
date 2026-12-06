@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Receipt, Package, Settings2,
+import { Receipt, Package, Settings2, ClipboardCheck,
   Activity,
   BarChart3,
   CalendarDays,
@@ -66,6 +66,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, StatCard } from "./stat-card";
+import { QueuePanel } from "@/components/visits/queue-panel";
 import { PatientsPanel } from "@/components/patients/patients-panel";
 import { ReportsPanel } from "@/components/admin/reports-panel";
 import { AuditPanel } from "@/components/admin/audit-panel";
@@ -75,9 +76,10 @@ import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "patients" | "stock" | "billing" | "reports" | "audit" | "users" | "schedules" | "appointments" | "settings";
+export type AdminSection = "overview" | "queue" | "patients" | "stock" | "billing" | "reports" | "audit" | "users" | "schedules" | "appointments" | "settings";
 export const ADMIN_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
+  { key: "queue" as const, label: "Today's queue", icon: ClipboardCheck },
   { key: "patients" as const, label: "Patients", icon: UserRound },
   { key: "stock" as const, label: "Drug stock", icon: Package },
   { key: "billing" as const, label: "Billing", icon: Receipt },
@@ -128,6 +130,8 @@ export function AdminDash({ user, section }: { user: { name: string }; section: 
   switch (section) {
     case "overview":
       return <AdminOverview adminName={user.name} />;
+    case "queue":
+      return <QueuePanel role="admin" />;
     case "patients":
       return <PatientsPanel role="admin" />;
     case "stock":
