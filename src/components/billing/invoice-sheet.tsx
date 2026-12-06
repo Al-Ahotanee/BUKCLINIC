@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { INVOICE_LABEL, PAY_LABEL, PAY_METHODS, naira, type InvoiceDetail, type PayMethod } from "@/lib/billing-types";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { BillingPrintDialog, type PrintTarget } from "./invoice-print";
 
 export type InvoiceTarget = { invoiceId: number } | { visitId: number; patientName: string } | null;
 
@@ -17,17 +18,21 @@ const STATUS_CLS: Record<string, string> = { open: "bg-amber-500 text-white", pa
 
 /** One invoice: items, discount, payments. Opens by invoice id, or by visit (creates the invoice from the visit's charges if it does not exist). */
 export function InvoiceSheet({ target, onOpenChange, isAdmin, onChanged }: { target: InvoiceTarget; onOpenChange: (o: boolean) => void; isAdmin: boolean; onChanged?: () => void }) {
+  const [print, setPrint] = useState<PrintTarget>(null);
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader><SheetTitle>Invoice</SheetTitle><SheetDescription>{target && "patientName" in target ? target.patientName : "Charges, discount and payments"}</SheetDescription></SheetHeader>
-        {target && <InvoiceBody key={JSON.stringify(target)} target={target} isAdmin={isAdmin} onChanged={onChanged} />}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={!!target} onOpenChange={onOpenChange}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          <SheetHeader><SheetTitle>Invoice</SheetTitle><SheetDescription>{target && "patientName" in target ? target.patientName : "Charges, discount and payments"}</SheetDescription></SheetHeader>
+          {target && <InvoiceBody key={JSON.stringify(target)} target={target} isAdmin={isAdmin} onChanged={onChanged} onPrint={setPrint} />}
+        </SheetContent>
+      </Sheet>
+      <BillingPrintDialog target={print} onOpenChange={(o) => !o && setPrint(null)} />
+    </>
   );
 }
 
-function InvoiceBody({ target, isAdmin, onChanged }: { target: NonNullable<InvoiceTarget>; isAdmin: boolean; onChanged?: () => void }) {
+function InvoiceBody({ target, isAdmin, onChanged, onPrint }: { target: NonNullable<InvoiceTarget>; isAdmin: boolean; onChanged?: () => void; onPrint: (t: PrintTarget) => void }) {
   const [inv, setInv] = useState<InvoiceDetail | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,7 +100,12 @@ function InvoiceBody({ target, isAdmin, onChanged }: { target: NonNullable<Invoi
     <div className="space-y-4 p-4 pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="font-mono text-sm font-bold">{inv.invoice_no}</p><p className="text-xs text-muted-foreground">{inv.patient_name} · {inv.patient_no} · {when(inv.created_at)}</p></div>
-        <Badge className={STATUS_CLS[inv.status]}>{INVOICE_LABEL[inv.status]}</Badge>
+        <div className="flex items-center gap-2">
+          <Badge className={STATUS_CLS[inv.status]}>{INVOICE_LABEL[inv.status]}</Badge>
+          <Button type="button" size="sm" variant="outline" onClick={() => onPrint({ invoiceId: inv.id })} aria-label="Print invoice">
+            <Printer className="h-3.5 w-3.5" /> Print
+          </Button>
+        </div>
       </div>
 
       <table className="w-full text-sm">
@@ -134,7 +144,14 @@ function InvoiceBody({ target, isAdmin, onChanged }: { target: NonNullable<Invoi
       {inv.payments.length > 0 && (
         <div>
           <p className="mb-1 text-xs font-semibold">Payments</p>
-          <ul className="space-y-1 text-sm">{inv.payments.map((p) => <li key={p.id} className="flex justify-between rounded-md border p-2"><span>{p.receipt_no} · {PAY_LABEL[p.method]}{p.reference ? ` (${p.reference})` : ""}<span className="block text-xs text-muted-foreground">{when(p.created_at)}{p.received_by_name ? ` · ${p.received_by_name}` : ""}</span></span><b className="tabular-nums">{naira(p.amount)}</b></li>)}</ul>
+          <ul className="space-y-1 text-sm">{inv.payments.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-2 rounded-md border p-2">
+              <span className="min-w-0">{p.receipt_no} · {PAY_LABEL[p.method]}{p.reference ? ` (${p.reference})` : ""}<span className="block text-xs text-muted-foreground">{when(p.created_at)}{p.received_by_name ? ` · ${p.received_by_name}` : ""}</span></span>
+              <span className="flex shrink-0 items-center gap-2"><b className="tabular-nums">{naira(p.amount)}</b>
+                <button aria-label={`Print receipt ${p.receipt_no}`} className="text-muted-foreground hover:text-primary" onClick={() => onPrint({ invoiceId: inv.id, paymentId: p.id })}><Printer className="h-3.5 w-3.5" /></button>
+              </span>
+            </li>
+          ))}</ul>
         </div>
       )}
 

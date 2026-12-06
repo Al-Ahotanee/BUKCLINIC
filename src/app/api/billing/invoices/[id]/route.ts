@@ -8,10 +8,15 @@ import { round2 } from "@/lib/billing-types";
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireRole("records", "admin");
+  const { user, error } = await requireRole("records", "admin", "patient");
   if (error) return error;
   const inv = await loadInvoice(Number((await params).id));
   if (!inv) return fail("Invoice not found", 404);
+  // Patients may only read their own invoice (404 for anyone else's so existence is not leaked).
+  if (user!.role === "patient") {
+    const mine = await query<{ id: number }>("SELECT id FROM patients WHERE user_id = $1", [user!.id]);
+    if (!mine[0] || mine[0].id !== inv.patient_id) return fail("Invoice not found", 404);
+  }
   await audit(user!, "view", "invoice", inv.id);
   return json({ invoice: inv });
 }

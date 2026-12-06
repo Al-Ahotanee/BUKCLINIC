@@ -1,7 +1,7 @@
 import { query } from "./db";
 import { addDaysISO } from "./api";
 import { isValidDate, nowLagos } from "./slots";
-import { MAX_REPORT_DAYS, type Count, type ReportData } from "./reports-types";
+import { MAX_REPORT_DAYS, type Count, type ReportData, type RevenueData } from "./reports-types";
 
 /** Reads ?from=&to= (YYYY-MM-DD). Defaults to the last 30 days; swaps reversed dates; caps the span. */
 export function parseRange(params: URLSearchParams): { from: string; to: string; error?: string } {
@@ -99,5 +99,78 @@ export async function visitListCsv(from: string, to: string): Promise<string> {
   return toCsv(
     ["Date", "Queue no", "Patient no", "Category", "Sex", "Visit type", "Priority", "Status", "Doctor", "Diagnosis"],
     rows.map((r) => [r.visit_date, r.queue_no, r.patient_no, r.category, r.sex, r.type, r.priority, r.status, r.doctor, r.diagnosis])
+  );
+}
+
+/* ------------------------------ Revenue ------------------------------ */
+
+const PAY_LAGOS = "(pm.created_at AT TIME ZONE 'Africa/Lagos')::date";
+const INV_LAGOS = "(i.created_at AT TIME ZONE 'Africa/Lagos')::date";
+
+/** Payments collected per day and method, invoices raised, and the money still outstanding right now. */
+export async function buildRevenue(from: string, to: string): Promise<RevenueData> {
+  const [t] = await query<{ payments: number; collected: number; cash: number; pos: number; transfer: number }>(
+    `SELECT COUNT(*)::int AS payments, COALESCE(SUM(pm.amount),0)::float8 AS collected,
+            COALESCE(SUM(pm.amount) FILTER (WHERE pm.method = 'cash'),0)::float8 AS cash,
+            COALESCE(SUM(pm.amount) FILTER (WHERE pm.method = 'pos'),0)::float8 AS pos,
+            COALESCE(SUM(pm.amount) FILTER (WHERE pm.method = 'transfer'),0)::float8 AS transfer
+     FROM payments pm WHERE ${PAY_LAGOS} BETWEEN $1 AND $2`,
+    [from, to]
+  );
+
+  const dayRows = await query<{ date: string; method: string; amount: number }>(
+    `SELECT to_char(${PAY_LAGOS},'YYYY-MM-DD') AS date, pm.method, SUM(pm.amount)::float8 AS amount
+     FROM payments pm WHERE ${PAY_LAGOS} BETWEEN $1 AND $2 GROUP BY 1, 2`,
+    [from, to]
+  );
+  const per_day: RevenueData["per_day"] = [];
+  for (let d = from; d <= to; d = addDaysISO(d, 1)) {
+    const rows = dayRows.filter((r) => r.date === d);
+    const cash = rows.filter((r) => r.method === "cash").reduce((s, r) => s + r.amount, 0);
+    const pos = rows.filter((r) => r.method === "pos").reduce((s, r) => s + r.amount, 0);
+    const transfer = rows.filter((r) => r.method === "transfer").reduce((s, r) => s + r.amount, 0);
+    per_day.push({ date: d, cash: Math.round(cash * 100) / 100, pos: Math.round(pos * 100) / 100, transfer: Math.round(transfer * 100) / 100, collected: Math.round((cash + pos + transfer) * 100) / 100 });
+  }
+
+  const [inv] = await query<{ invoices: number; invoiced: number; waived: number }>(
+    `SELECT COUNT(*) FILTER (WHERE i.status <> 'void')::int AS invoices,
+            COALESCE(SUM(it.sub - i.discount) FILTER (WHERE i.status <> 'void'), 0)::float8 AS invoiced,
+            COUNT(*) FILTER (WHERE i.status = 'waived')::int AS waived
+     FROM invoices i
+     LEFT JOIN (SELECT invoice_id, SUM(qty * unit_price) AS sub FROM invoice_items GROUP BY invoice_id) it ON it.invoice_id = i.id
+     WHERE ${INV_LAGOS} BETWEEN $1 AND $2`,
+    [from, to]
+  );
+  const [disc] = await query<{ discounts: number }>(
+    `SELECT COALESCE(SUM(i.discount) FILTER (WHERE i.status <> 'void'), 0)::float8 AS discounts FROM invoices i WHERE ${INV_LAGOS} BETWEEN $1 AND $2`,
+    [from, to]
+  );
+  const [out] = await query<{ invoices: number; amount: number }>(
+    `SELECT COUNT(*)::int AS invoices, COALESCE(SUM(balance), 0)::float8 AS amount
+     FROM (SELECT GREATEST(GREATEST(COALESCE(it.sub,0) - i.discount, 0) - COALESCE(pay.paid,0), 0)::float8 AS balance
+           FROM invoices i
+           LEFT JOIN (SELECT invoice_id, SUM(qty * unit_price) AS sub FROM invoice_items GROUP BY invoice_id) it ON it.invoice_id = i.id
+           LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid FROM payments GROUP BY invoice_id) pay ON pay.invoice_id = i.id
+           WHERE i.status IN ('open','partial')) s`
+  );
+
+  const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  return {
+    from, to,
+    totals: {
+      payments: t.payments, collected: round(t.collected), cash: round(t.cash), pos: round(t.pos), transfer: round(t.transfer),
+      invoices: inv.invoices, invoiced: round(inv.invoiced), discounts: round(disc.discounts), waived: inv.waived,
+    },
+    per_day,
+    outstanding: { invoices: out.invoices, amount: round(out.amount) },
+  };
+}
+
+/** Daily revenue spreadsheet: Date, Cash, POS, Transfer, Collected. */
+export async function revenueCsv(from: string, to: string): Promise<string> {
+  const r = await buildRevenue(from, to);
+  return toCsv(
+    ["Date", "Cash", "POS", "Transfer", "Collected"],
+    r.per_day.map((d) => [d.date, d.cash, d.pos, d.transfer, d.collected])
   );
 }

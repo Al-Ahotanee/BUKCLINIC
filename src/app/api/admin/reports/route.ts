@@ -1,11 +1,12 @@
 import { requireRole, json, fail } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { buildReport, parseRange, toCsv, visitListCsv } from "@/lib/reports";
+import { buildReport, buildRevenue, parseRange, revenueCsv, toCsv, visitListCsv } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
 
 // Admin: clinic statistics for a date range. ?from=YYYY-MM-DD&to=YYYY-MM-DD
-// ?format=csv&report=visits|per_day|diagnoses|workload downloads a spreadsheet instead.
+// ?report=revenue returns payments collected by day and method instead of visit statistics.
+// ?format=csv&report=visits|per_day|diagnoses|workload|revenue downloads a spreadsheet instead.
 export async function GET(req: Request) {
   const { user, error } = await requireRole("admin");
   if (error) return error;
@@ -13,11 +14,12 @@ export async function GET(req: Request) {
   const range = parseRange(params);
   if (range.error) return fail(range.error);
   const { from, to } = range;
+  const which = params.get("report") || "activity";
 
   if (params.get("format") === "csv") {
-    const which = params.get("report") || "visits";
     let body: string;
     if (which === "visits") body = await visitListCsv(from, to);
+    else if (which === "revenue") body = await revenueCsv(from, to);
     else {
       const r = await buildReport(from, to);
       if (which === "per_day") body = toCsv(["Date", "Visits"], r.per_day.map((d) => [d.date, d.visits]));
@@ -35,5 +37,6 @@ export async function GET(req: Request) {
     });
   }
 
+  if (which === "revenue") return json(await buildRevenue(from, to));
   return json(await buildReport(from, to));
 }
