@@ -15,7 +15,6 @@ import {
   Stethoscope,
   UserRoundPlus,
   Video,
-  Zap,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -126,11 +125,11 @@ function HeroMock() {
         className="absolute -bottom-5 -left-3 hidden items-center gap-2 rounded-xl border bg-card px-3.5 py-2.5 shadow-xl sm:flex"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10">
-          <MessageSquareText className="h-4 w-4 text-primary" />
+          <HeartPulse className="h-4 w-4 text-primary" />
         </span>
         <div>
-          <p className="text-xs font-semibold">New message from your doctor</p>
-          <p className="text-[11px] text-muted-foreground">“Get well soon. Rest and hydrate.”</p>
+          <p className="text-xs font-semibold">Lab result ready</p>
+          <p className="text-[11px] text-muted-foreground">Full blood count · My health record</p>
         </div>
       </motion.div>
     </motion.div>
@@ -138,9 +137,9 @@ function HeroMock() {
 }
 
 const STATS = [
-  { icon: Zap, value: "Under 2 min", label: "to book an appointment" },
+  { icon: ClipboardList, value: "One record", label: "every visit, from registration to pharmacy" },
   { icon: CalendarCheck2, value: "24 / 7", label: "online booking, on your schedule" },
-  { icon: ShieldCheck, value: "Private", label: "secure accounts, only your doctors see your visits" },
+  { icon: ShieldCheck, value: "Private", label: "confidential records — every access is logged" },
   { icon: Video, value: "Video", label: "consult your doctor online, from anywhere" },
 ];
 
@@ -156,29 +155,33 @@ const SERVICES = [
 const STEPS = [
   {
     icon: UserRoundPlus,
-    title: "Create your student account",
-    desc: "Sign up with your matriculation number in under a minute. Your account is private to you and the clinic.",
+    title: "Register once",
+    desc: "Sign up with your matriculation number — or visit the records desk, which registers students, staff and dependants and issues a patient card with your own patient number.",
   },
   {
     icon: ClipboardList,
-    title: "Pick a doctor and a time",
-    desc: "See real availability for every doctor, choose a slot that fits around lectures, and add a short reason for the visit.",
+    title: "Book or walk in",
+    desc: "Reserve a slot that fits around lectures, or check in at the desk. Every visit flows through triage, the doctor, laboratory and pharmacy — tracked in one queue.",
   },
   {
     icon: MessageSquareText,
-    title: "Show up — or message first",
-    desc: "Reschedule or cancel any time. Have a question before your visit? Message your doctor directly on the platform.",
+    title: "Follow your record",
+    desc: "Prescriptions, lab results, certificates, follow-up dates and clinic bills appear in your portal — printable, private, and always up to date.",
   },
 ];
 
 const FAQS = [
   {
     q: "Who can use this platform?",
-    a: "All Bayero University Kano students. Create an account with your matriculation number, and you can book, reschedule, or cancel appointments with clinic doctors. Doctors and administrators sign in with accounts created by the clinic.",
+    a: "The whole BUK community — students, staff members and their dependants. Students create a portal account with their matriculation number; everyone is registered at the clinic records desk and receives a patient number and card. Doctors, nurses, laboratory, pharmacy, records and admin staff sign in with clinic accounts.",
+  },
+  {
+    q: "What is in my medical record?",
+    a: "Every clinic visit: triage vitals, the doctor's diagnoses and treatment, prescriptions, laboratory results, vaccinations, medical certificates and referrals. You see the parts meant for you in your portal — clinicians' private notes are never shown.",
   },
   {
     q: "Is this platform for emergencies?",
-    a: "No. If it is an emergency, go directly to the clinic — do not book online. The platform is for planning ahead: routine consultations, follow-ups and questions for your doctor.",
+    a: "No. If it is an emergency, go directly to the clinic — do not book online. The platform is for planned visits, follow-ups and questions for your doctor.",
   },
   {
     q: "How far in advance can I book?",
@@ -189,12 +192,12 @@ const FAQS = [
     a: "Yes. Open 'My appointments', choose the visit, and pick a new time — or cancel it so another student can take the slot.",
   },
   {
-    q: "Who can see my messages?",
-    a: "Only you and the doctor you are messaging. Conversations are one-to-one and cannot be read by other students.",
+    q: "Who can see my record?",
+    a: "Only the clinical staff treating you. Every access is written to an audit log, patients can only ever open their own record, and records officers see demographics but not clinical notes.",
   },
   {
-    q: "Does booking guarantee a physical examination?",
-    a: "Booking reserves a doctor's time. Like any clinic visit, diagnosis happens in person — the platform only handles scheduling and communication.",
+    q: "Do I pay through the platform?",
+    a: "The clinic bills your visit (consultation, tests, medicines) and you can follow each invoice in My bills. Payment itself happens at the records desk by cash, POS or bank transfer, and you get a printed receipt.",
   },
 ];
 
@@ -220,11 +223,12 @@ export function Landing() {
               Official platform · Bayero University Kano
             </Badge>
             <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Quality healthcare, <span className="text-gradient">booked between lectures.</span>
+              Quality healthcare, <span className="text-gradient">on record and on time.</span>
             </h1>
             <p className="mt-5 max-w-xl text-pretty text-lg text-muted-foreground">
-              Skip the queue at the clinic. See which doctors are available today, reserve a time that fits your
-              timetable, then meet your doctor in person or on a secure video call — all from your phone.
+              Register once at the BUK Clinic. Book a doctor between lectures or walk in, and every step — triage,
+              consultation, laboratory, pharmacy and bills — is kept in one private medical record you can follow from
+              your phone.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className="h-12 px-6 text-base font-semibold shadow-lg shadow-primary/25">
@@ -237,7 +241,7 @@ export function Landing() {
               </Button>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              {["Free for all BUK students", "Live doctor availability", "Online video consultation"].map((t) => (
+              {["One patient record for every visit", "Prescriptions, results & certificates online", "Online video consultation"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-primary" /> {t}
                 </span>
@@ -330,8 +334,8 @@ export function Landing() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <SectionHeading
             eyebrow="How it works"
-            title="Three steps between you and a doctor"
-            sub="No forms to print, no queue to join. The whole journey happens on your phone."
+            title="From the records desk to your portal"
+            sub="Registration, queue, consultation, laboratory, pharmacy and billing — one connected journey."
           />
           <div className="relative mt-14 grid gap-6 md:grid-cols-3">
             <div className="absolute inset-x-16 top-8 hidden h-px border-t border-dashed border-primary/30 md:block" aria-hidden="true" />

@@ -8,7 +8,8 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Logo />
           <p className="max-w-xs text-sm text-muted-foreground">
-            Digital appointment booking and secure messaging for the Bayero University Kano student community.
+            Patient registration, medical records, consultation and clinic management for the Bayero University Kano
+            community.
           </p>
         </div>
         <div>
@@ -18,6 +19,7 @@ export function SiteFooter() {
             <li><a href="#how-it-works" className="hover:text-foreground">How it works</a></li>
             <li><a href="#faq" className="hover:text-foreground">FAQ</a></li>
             <li><Link href="/register" className="hover:text-foreground">Student sign up</Link></li>
+            <li><Link href="/queue-board" className="hover:text-foreground">Waiting-room queue board</Link></li>
           </ul>
         </div>
         <div>
@@ -31,8 +33,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border/70 py-4">
         <p className="mx-auto max-w-6xl px-4 text-center text-xs text-muted-foreground sm:px-6">
-          © {new Date().getFullYear()} Bayero University Clinic. For booking and messaging only — not a substitute for
-          medical examination.
+          © {new Date().getFullYear()} Bayero University Clinic. Patient records are confidential and every access is
+          logged. For emergencies, go directly to the clinic.
         </p>
       </div>
     </footer>
