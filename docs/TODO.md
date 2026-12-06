@@ -28,8 +28,10 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Printable patient card (src/components/patients/patient-card.tsx); optional portal login created at registration; audit log entries for register/view/update/search
 - [ ] (later) patient photo upload, QR/barcode on the card, admin "Patients" menu entry
 ### R3 — Visits, queue and triage
-- [ ] Check-in (walk-in or from appointment), daily queue with queue numbers and priority
-- [ ] Nurse triage form (vitals, BMI auto, pain score), send to doctor
+- [x] Check-in (walk-in, follow-up, emergency, or from today's booked appointment): POST /api/visits, GET /api/visits/expected; queue numbers per day; duplicate open check-in blocked
+- [x] Daily queue (GET /api/visits, sorted emergency > urgent > routine then queue no.) — QueuePanel in src/components/visits, shown to records + nurse as "Check-in & queue" / "Queue & triage", auto-refresh 15 s
+- [x] Nurse triage (PUT /api/visits/[id]/triage): vitals with range validation, BMI auto, abnormal-vital warnings, priority, "Save & send to doctor" sets status waiting_doctor
+- [ ] (later) show the queue to doctors (done in R4 with consultation) and to admin; SMS/print queue ticket
 ### R4 — Consultation (doctor) on top of visits
 - [ ] Doctor queue, SOAP consultation, ICD-10 diagnosis picker, link existing record/prescription to visit_id
 - [ ] Lab requests from consultation, referral letter, medical certificate (printable)

@@ -6,17 +6,20 @@ import { api, type SessionUser } from "@/lib/api";
 import { PORTAL_LABEL } from "@/lib/roles";
 import { StatCard } from "./stat-card";
 import { PatientsPanel } from "@/components/patients/patients-panel";
+import { QueuePanel } from "@/components/visits/queue-panel";
 
 export type StaffRoleKey = "records" | "nurse" | "lab" | "pharmacist";
-export type StaffSection = "overview" | "patients";
+export type StaffSection = "overview" | "patients" | "queue";
 
 export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; label: string; icon: React.ComponentType<{ className?: string }> }>> = {
   records: [
     { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "queue", label: "Check-in & queue", icon: ClipboardList },
     { key: "patients", label: "Patients", icon: Users },
   ],
   nurse: [
     { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "queue", label: "Queue & triage", icon: ClipboardList },
     { key: "patients", label: "Patients", icon: Users },
   ],
   lab: [{ key: "overview", label: "Overview", icon: Sparkles }],
@@ -25,11 +28,8 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
 
 // Modules planned for each role (see docs/TODO.md). Marked as they are delivered.
 const MODULES: Record<StaffRoleKey, Array<{ icon: React.ComponentType<{ className?: string }>; title: string; desc: string }>> = {
-  records: [
-    { icon: ClipboardList, title: "Check-in and queue", desc: "Open a visit and manage today's waiting list." },
-  ],
+  records: [],
   nurse: [
-    { icon: ClipboardList, title: "Triage", desc: "Record vital signs and set the visit priority." },
     { icon: Stethoscope, title: "Immunisation records", desc: "Record vaccines given and the next dose due." },
   ],
   lab: [{ icon: FlaskConical, title: "Lab worklist", desc: "Receive test requests, collect samples and enter results." }],
@@ -42,6 +42,8 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
   useEffect(() => {
     api<{ patients: number; visits_today: number; waiting: number; appointments_today: number }>("/api/clinic/summary").then((r) => r.ok && setS(r.data));
   }, []);
+
+  if (section === "queue") return <QueuePanel role={user.role} />;
 
   if (section === "patients") {
     return (
