@@ -7,9 +7,11 @@ import { PORTAL_LABEL } from "@/lib/roles";
 import { StatCard } from "./stat-card";
 import { PatientsPanel } from "@/components/patients/patients-panel";
 import { QueuePanel } from "@/components/visits/queue-panel";
+import { LabWorklist } from "@/components/lab/lab-worklist";
+import { DispensingList } from "@/components/pharmacy/dispensing-list";
 
 export type StaffRoleKey = "records" | "nurse" | "lab" | "pharmacist";
-export type StaffSection = "overview" | "patients" | "queue";
+export type StaffSection = "overview" | "patients" | "queue" | "lab" | "pharmacy";
 
 export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; label: string; icon: React.ComponentType<{ className?: string }> }>> = {
   records: [
@@ -22,8 +24,14 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
     { key: "queue", label: "Queue & triage", icon: ClipboardList },
     { key: "patients", label: "Patients", icon: Users },
   ],
-  lab: [{ key: "overview", label: "Overview", icon: Sparkles }],
-  pharmacist: [{ key: "overview", label: "Overview", icon: Sparkles }],
+  lab: [
+    { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "lab", label: "Lab worklist", icon: FlaskConical },
+  ],
+  pharmacist: [
+    { key: "overview", label: "Overview", icon: Sparkles },
+    { key: "pharmacy", label: "Dispensing", icon: Pill },
+  ],
 };
 
 // Modules planned for each role (see docs/TODO.md). Marked as they are delivered.
@@ -32,8 +40,8 @@ const MODULES: Record<StaffRoleKey, Array<{ icon: React.ComponentType<{ classNam
   nurse: [
     { icon: Stethoscope, title: "Immunisation records", desc: "Record vaccines given and the next dose due." },
   ],
-  lab: [{ icon: FlaskConical, title: "Lab worklist", desc: "Receive test requests, collect samples and enter results." }],
-  pharmacist: [{ icon: Pill, title: "Dispensing", desc: "See prescriptions sent by doctors and mark them as dispensed." }],
+  lab: [],
+  pharmacist: [],
 };
 
 export function StaffDash({ user, section }: { user: SessionUser; section: StaffSection; setSection: (s: StaffSection) => void }) {
@@ -44,6 +52,8 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
   }, []);
 
   if (section === "queue") return <QueuePanel role={user.role} />;
+  if (section === "lab") return <LabWorklist />;
+  if (section === "pharmacy") return <DispensingList />;
 
   if (section === "patients") {
     return (
@@ -68,6 +78,7 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
         <StatCard icon={Stethoscope} label="Waiting now" value={s?.waiting ?? 0} loading={!s} tone="amber" />
         <StatCard icon={CalendarDays} label="Appointments today" value={s?.appointments_today ?? 0} loading={!s} />
       </div>
+      {MODULES[role].length > 0 && (
       <div className="rounded-xl border bg-card p-5">
         <h3 className="font-semibold">Coming next for your role</h3>
         <p className="mb-4 text-sm text-muted-foreground">Being added in stages. Each one appears in the menu as soon as it is ready.</p>
@@ -83,6 +94,7 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

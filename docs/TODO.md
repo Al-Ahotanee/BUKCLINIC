@@ -38,8 +38,9 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [ ] R4b: referral letter + medical certificate (create from consultation, printable, numbered REF-/MC-)
 - [ ] R4c: printable prescription for visit-based Rx (existing PrescriptionSheet is appointment-based: add a visit variant, e.g. GET /api/prescriptions/visit/[visitId]); notify walk-in patients without a portal account is not possible (no user)
 ### R5 — Laboratory and pharmacy
-- [ ] Lab worklist and result entry; results visible to doctor and patient
-- [ ] Pharmacy worklist, dispensing of sent prescriptions
+- [x] Lab worklist (lab menu "Lab worklist"): collect sample, enter result (value, unit, reference range, flag, comment); GET /api/lab/requests, PATCH /api/lab/requests/[id]; results show in the doctor's consultation Labs tab
+- [x] Pharmacy dispensing (pharmacist menu "Dispensing"): GET /api/pharmacy/prescriptions, PATCH .../[id] action dispense; allergy warning; completes the visit
+- [ ] (later) lab results visible to the patient (R6 portal); printable lab report; drug stock list for pharmacy
 ### R6 — Medical record (patient chart) and portal
 - [ ] Chart: timeline of visits, vitals trend chart, diagnoses, prescriptions, labs, immunisations, certificates
 - [ ] Patient portal: my record summary, lab results, certificates, immunisations

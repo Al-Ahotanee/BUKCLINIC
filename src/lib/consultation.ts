@@ -77,3 +77,23 @@ export async function statusAfterConsultation(visitId: number): Promise<"awaitin
   const rx = await query("SELECT id FROM prescriptions WHERE visit_id = $1 AND sent_at IS NOT NULL AND dispensed_at IS NULL", [visitId]);
   return rx.length ? "awaiting_pharmacy" : "completed";
 }
+
+/**
+ * Call after a laboratory or pharmacy action. Moves a visit that is waiting on that department:
+ *  - all labs done while 'awaiting_lab'  -> back to the doctor ('in_consultation') to review the results
+ *  - prescription dispensed while 'awaiting_pharmacy' (and no labs pending) -> 'completed'
+ */
+export async function advanceVisit(visitId: number) {
+  const [v] = await query<{ status: string; appointment_id: number | null }>("SELECT status, appointment_id FROM visits WHERE id = $1", [visitId]);
+  if (!v) return;
+  if (v.status === "awaiting_lab") {
+    const pending = await query("SELECT id FROM lab_requests WHERE visit_id = $1 AND status IN ('requested','collected')", [visitId]);
+    if (!pending.length) await query("UPDATE visits SET status = 'in_consultation' WHERE id = $1", [visitId]);
+  } else if (v.status === "awaiting_pharmacy") {
+    const waiting = await query("SELECT id FROM prescriptions WHERE visit_id = $1 AND sent_at IS NOT NULL AND dispensed_at IS NULL", [visitId]);
+    if (!waiting.length) {
+      await query("UPDATE visits SET status = 'completed', closed_at = NOW() WHERE id = $1", [visitId]);
+      if (v.appointment_id) await query("UPDATE appointments SET status = 'completed' WHERE id = $1 AND status = 'booked'", [v.appointment_id]);
+    }
+  }
+}
