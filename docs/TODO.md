@@ -50,6 +50,24 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Reports (admin menu "Reports"): GET /api/admin/reports?from&to (max 366 days) -> totals, visits/day, top diagnoses, category/gender/visit-type split, doctor workload, top lab tests; CSV via ?format=csv&report=visits|per_day|diagnoses|workload (formula-injection safe, visit list has no patient names). Logic src/lib/reports.ts, UI src/components/admin/reports-panel.tsx
 - [x] Audit log viewer (admin menu "Audit log"): GET /api/admin/audit?q&action&before (50 per page), UI src/components/admin/audit-panel.tsx. Admin "Patients" menu added (PatientsPanel role=admin). Role management for all staff roles was already in Users (STAFF_ROLES)
 - [ ] (later) audit: log successful/failed logins; export audit CSV; report print view; wait-time statistics
-### R8 — Polish and documentation
+### R8 — Security and account management (Dec 2026 continuation)
+- [ ] R8a: login audit (success + failure), account deactivate/reactivate, admin password reset, forced password change flag; lockout after repeated failures
+- [ ] R8b: audit CSV export, session/last-login display in admin Users
+### R9 — Pharmacy stock (formulary + inventory)
+- [ ] R9a: migration 005 drugs + stock_movements tables, seeded common Nigerian formulary; admin/pharmacist CRUD + receive stock
+- [ ] R9b: dispensing deducts stock (blocks/warns when insufficient), low-stock + expiry alerts on pharmacy overview, drug picker (autocomplete) in doctor prescription
+### R10 — Nursing and follow-up
+- [ ] R10a: nursing notes per visit (nurse), medication administration / procedures done (injection, dressing) log
+- [ ] R10b: follow-up date in consultation + "Follow-ups due" list for records/doctor; patient sees upcoming follow-up in portal
+### R11 — Billing and payments (clinic management)
+- [ ] R11a: migration 006 services (price list), invoices, invoice_items, payments; auto-add consultation/lab/drug charges per visit; cashier role OR records handles payment
+- [ ] R11b: receipts (printable), outstanding balances, daily revenue report + CSV
+### R12 — Patient identity and printable reports
+- [ ] R12a: patient photo upload (stored as data URL, size capped), QR code on patient card (generate client-side, no new heavy dependency)
+- [ ] R12b: printable lab report, printable chart summary (A4), queue ticket print
+### R13 — Operations polish
+- [ ] R13a: wait-time statistics (check-in -> triage -> consult), queue display board (/queue-board), notifications bell (new lab result, prescription sent)
+- [ ] R13b: clinic settings table (name, address, phone, working hours) used by letterheads
+### R14 — Documentation and final verification
 - [ ] Landing page copy for the new system scope, README, user manual, ERD / use-case / flow diagrams for the project report
 - [ ] Verify everything on a deployed build with one account per role
