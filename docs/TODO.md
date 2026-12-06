@@ -97,6 +97,7 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] F-06 (cosmetic): consultation sheet TabsList had grid-cols-5 for SIX triggers (the 6th wrapped under the scroll area) — now grid-cols-6 + shrink-0 + relative z-10
 - [x] Verification: `npx tsc --noEmit` clean, `next build` clean, scripts/e2e.sh 37/37, scripts/uat-deep.sh 185/185 (was 179 checks; +4 new guard checks + +2 lab-flow steps) on a fresh DB production build
 - [x] docs/UAT.md findings table updated to Fixed/verified; TODO + HANDOVER updated (this entry)
+- [x] R17b: deliverables refreshed — PROJECT_DOCUMENTATION rebuilt with the corrected narrative (82 pages; existing system = paper-based manual system; solution = web-based system built from scratch under a phased SDLC; Figure 3.1 re-rendered), BUK_Clinic_UAT_Report.docx added to docs/ with the retest evidence
 
 ## Nice-to-haves after the redesign (not blocking)
 - Low-stock count on pharmacist overview; per-batch expiry tracking; dispensing history report
