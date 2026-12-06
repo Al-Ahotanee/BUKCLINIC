@@ -177,3 +177,18 @@ export async function seedDemoData(pg: PGlite) {
     [studentIds[0], doctorIds[0], "Thank you Doctor. I just booked an appointment.", hAgo(2)]
   );
 }
+
+/** Opening stock for the demo formulary (only when no stock has ever been recorded). Production starts with an empty shelf. */
+export async function seedDemoStock(pg: PGlite) {
+  const has = await pg.query("SELECT 1 FROM stock_movements LIMIT 1");
+  if (has.rows.length) return;
+  const plus = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+  await pg.query(
+    `INSERT INTO stock_movements (drug_id, kind, qty, batch_no, expiry_date, note)
+     SELECT id, 'receive', reorder_level * 4, 'OPEN-001', $1::date, 'Opening stock (demo)' FROM drugs`,
+    [plus(400)]
+  );
+  // A few realistic alert cases
+  await pg.query("UPDATE stock_movements SET qty = 8 WHERE drug_id = (SELECT id FROM drugs WHERE name = 'Ceftriaxone 1 g injection')");
+  await pg.query("UPDATE stock_movements SET expiry_date = $1::date, batch_no = 'OPEN-EXP' WHERE drug_id = (SELECT id FROM drugs WHERE name = 'Cotrimoxazole 480 mg tablet')", [plus(45)]);
+}

@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { requireRole, json } from "@/lib/auth";
 import { isoTs } from "@/lib/prescriptions";
+import { toCsv } from "@/lib/reports";
 import type { AuditRow } from "@/lib/reports-types";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,15 @@ export async function GET(req: Request) {
   if (Number.isInteger(before) && before > 0) {
     args.push(before);
     where.push(`id < $${args.length}`);
+  }
+  if (sp.get("format") === "csv") {
+    const all = await query<AuditRow>(
+      `SELECT id::int AS id, user_name, role, action, entity, entity_id, detail, created_at::text AS created_at
+       FROM audit_log ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT 5000`,
+      args
+    );
+    const csv = toCsv(["id", "time", "user", "role", "action", "entity", "entity_id", "detail"], all.map((r) => [r.id, isoTs(r.created_at), r.user_name, r.role, r.action, r.entity, r.entity_id, r.detail]));
+    return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="audit-log.csv"' } });
   }
   args.push(PAGE + 1);
   const rows = await query<AuditRow>(

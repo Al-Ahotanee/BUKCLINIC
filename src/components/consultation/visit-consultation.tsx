@@ -42,6 +42,10 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
   const [record, setRecord] = useState<ConsultationRecord | null>(null);
   const [dx, setDx] = useState<DiagnosisItem[]>([]);
   const [items, setItems] = useState<RxItem[]>([]);
+  const [formulary, setFormulary] = useState<Array<{ id: number; name: string; in_stock: boolean }>>([]);
+  useEffect(() => {
+    api<{ drugs: Array<{ id: number; name: string; in_stock: boolean }> }>("/api/pharmacy/drugs").then((r) => r.ok && setFormulary(r.data.drugs));
+  }, []);
   const [rxNote, setRxNote] = useState("");
   const [busy, setBusy] = useState<"save" | "send" | "finish" | null>(null);
   const [error, setError] = useState("");
@@ -176,9 +180,10 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
 
           <TabsContent value="rx" className="mt-0 space-y-3">
             {sent && <p className="rounded-lg bg-emerald-600/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">Prescription {data.prescription?.rx_no} was sent to the pharmacy{data.prescription?.dispensed_at ? " and has been dispensed." : "."}</p>}
+            <datalist id="rx-formulary">{formulary.map((d) => <option key={d.id} value={d.name}>{d.in_stock ? "in stock" : "out of stock"}</option>)}</datalist>
             {items.map((it, i) => (
               <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-6">
-                <Input className="sm:col-span-2" placeholder="Drug" value={it.drug} disabled={sent} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, drug: e.target.value } : x)))} />
+                <Input className="sm:col-span-2" list="rx-formulary" placeholder="Drug" value={it.drug} disabled={sent} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, drug: e.target.value } : x)))} />
                 <Input placeholder="Dose" value={it.dosage} disabled={sent} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, dosage: e.target.value } : x)))} />
                 <Input placeholder="Frequency" value={it.frequency} disabled={sent} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, frequency: e.target.value } : x)))} />
                 <Input placeholder="Duration" value={it.duration} disabled={sent} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, duration: e.target.value } : x)))} />

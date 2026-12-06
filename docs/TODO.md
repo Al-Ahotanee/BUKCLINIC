@@ -52,10 +52,11 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [ ] (later) audit: log successful/failed logins; export audit CSV; report print view; wait-time statistics
 ### R8 — Security and account management (Dec 2026 continuation)
 - [x] R8a: migration 005_security (users.last_login_at, failed_logins, locked_until, must_change_password); login audits success/failure/blocked; lockout 15 min after 5 failures; admin Users: Reset password (temp password, forces change), Unlock, last-login display; activate/deactivate now audited; change-password audited and clears the flag; banner in app shell
-- [ ] R8b: audit CSV export (last-login display already done in R8a)
+- [x] R8b: audit CSV export (GET /api/admin/audit?format=csv, max 5000 rows, button in Audit log); last-login display done in R8a
 ### R9 — Pharmacy stock (formulary + inventory)
-- [ ] R9a: migration 005 drugs + stock_movements tables, seeded common Nigerian formulary; admin/pharmacist CRUD + receive stock
-- [ ] R9b: dispensing deducts stock (blocks/warns when insufficient), low-stock + expiry alerts on pharmacy overview, drug picker (autocomplete) in doctor prescription
+- [x] R9a: migration 006_pharmacy_stock: drugs (47 seeded common drugs) + stock_movements ledger (stock = SUM(qty)); APIs /api/pharmacy/drugs (GET for doctor/pharmacist/admin, POST), /drugs/[id] PATCH, /api/pharmacy/stock (GET alerts or ?drug_id history, POST receive|adjust); UI src/components/pharmacy/stock-panel.tsx (pharmacist + admin menu "Drug stock")
+- [x] R9b: dispensing takes optional lines [{drug_id, qty}] and deducts stock (409 if insufficient); dispensing list has per-item formulary + qty inputs; doctor prescription drug field autocompletes from formulary (datalist, shows in/out of stock); low-stock and expiry alert banners in stock panel
+- [ ] (later) low-stock count on pharmacist overview; per-batch expiry tracking (alerts now use the received batch's expiry while the drug has any stock); dispensing history report
 ### R10 — Nursing and follow-up
 - [ ] R10a: nursing notes per visit (nurse), medication administration / procedures done (injection, dressing) log
 - [ ] R10b: follow-up date in consultation + "Follow-ups due" list for records/doctor; patient sees upcoming follow-up in portal

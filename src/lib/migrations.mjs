@@ -51,6 +51,26 @@ const ICD10 = [
 const esc = (s) => String(s).replace(/'/g, "''");
 const ICD10_INSERT = `INSERT INTO icd10_codes (code, description, category) VALUES ${ICD10.map(([c, d, g]) => `('${esc(c)}','${esc(d)}','${esc(g)}')`).join(",")} ON CONFLICT (code) DO NOTHING`;
 
+const DRUGS = [
+  ["Paracetamol 500 mg tablet", "tablet", 200], ["Paracetamol 120 mg/5 ml syrup", "syrup", 20], ["Ibuprofen 400 mg tablet", "tablet", 100],
+  ["Diclofenac 50 mg tablet", "tablet", 100], ["Diclofenac 75 mg/3 ml injection", "injection", 20], ["Aspirin 75 mg tablet", "tablet", 60],
+  ["Amoxicillin 500 mg capsule", "capsule", 150], ["Amoxicillin 125 mg/5 ml suspension", "syrup", 20], ["Amoxicillin-clavulanate 625 mg tablet", "tablet", 60],
+  ["Ciprofloxacin 500 mg tablet", "tablet", 80], ["Metronidazole 400 mg tablet", "tablet", 100], ["Azithromycin 500 mg tablet", "tablet", 40],
+  ["Ceftriaxone 1 g injection", "injection", 20], ["Cotrimoxazole 480 mg tablet", "tablet", 80], ["Doxycycline 100 mg capsule", "capsule", 60],
+  ["Artemether-lumefantrine 80/480 mg tablet", "tablet", 60], ["Artesunate 60 mg injection", "injection", 20], ["Chloroquine 250 mg tablet", "tablet", 40],
+  ["Cetirizine 10 mg tablet", "tablet", 80], ["Chlorpheniramine 4 mg tablet", "tablet", 100], ["Loratadine 10 mg tablet", "tablet", 60],
+  ["Omeprazole 20 mg capsule", "capsule", 80], ["Magnesium trisilicate tablet", "tablet", 100], ["Ranitidine 150 mg tablet", "tablet", 60],
+  ["Oral rehydration salts sachet", "sachet", 100], ["Zinc sulphate 20 mg tablet", "tablet", 60], ["Loperamide 2 mg capsule", "capsule", 40],
+  ["Salbutamol 4 mg tablet", "tablet", 40], ["Salbutamol inhaler 100 mcg", "inhaler", 10], ["Prednisolone 5 mg tablet", "tablet", 60],
+  ["Amlodipine 5 mg tablet", "tablet", 60], ["Lisinopril 10 mg tablet", "tablet", 60], ["Metformin 500 mg tablet", "tablet", 100],
+  ["Glibenclamide 5 mg tablet", "tablet", 60], ["Ferrous sulphate 200 mg tablet", "tablet", 100], ["Folic acid 5 mg tablet", "tablet", 100],
+  ["Vitamin C 100 mg tablet", "tablet", 100], ["Multivitamin tablet", "tablet", 100], ["Benzyl benzoate lotion", "lotion", 10],
+  ["Hydrocortisone 1% cream", "cream", 10], ["Clotrimazole 1% cream", "cream", 10], ["Gentian violet paint", "paint", 5],
+  ["Chloramphenicol 0.5% eye drops", "drops", 10], ["Tetracycline 1% eye ointment", "ointment", 10], ["Normal saline 0.9% infusion 500 ml", "infusion", 20],
+  ["Dextrose 5% infusion 500 ml", "infusion", 20], ["Tetanus toxoid injection", "injection", 10],
+];
+const DRUG_INSERT = `INSERT INTO drugs (name, form, reorder_level) VALUES ${DRUGS.map(([n, f, r]) => `('${esc(n)}','${esc(f)}',${r})`).join(",")} ON CONFLICT (name) DO NOTHING`;
+
 export const MIGRATIONS = [
   {
     id: "001_baseline",
@@ -203,6 +223,22 @@ export const MIGRATIONS = [
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INT NOT NULL DEFAULT 0`,
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`,
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
+    ],
+  },
+  {
+    id: "006_pharmacy_stock",
+    // Formulary + stock ledger. Stock on hand = SUM(stock_movements.qty) per drug (receive +, dispense -, adjust +/-).
+    statements: [
+      `CREATE TABLE IF NOT EXISTS drugs (
+        id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, form TEXT, reorder_level INT NOT NULL DEFAULT 20,
+        active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE TABLE IF NOT EXISTS stock_movements (
+        id BIGSERIAL PRIMARY KEY, drug_id INT NOT NULL REFERENCES drugs(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('receive','dispense','adjust')), qty INT NOT NULL,
+        batch_no TEXT, expiry_date DATE, note TEXT, prescription_id INT REFERENCES prescriptions(id) ON DELETE SET NULL,
+        user_id INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE INDEX IF NOT EXISTS idx_stock_drug ON stock_movements (drug_id)`,
+      DRUG_INSERT,
     ],
   },
 ];

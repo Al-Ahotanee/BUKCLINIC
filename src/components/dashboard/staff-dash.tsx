@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, FlaskConical, Pill, Sparkles, Stethoscope, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, FlaskConical, Package, Pill, Sparkles, Stethoscope, Users } from "lucide-react";
 import { api, type SessionUser } from "@/lib/api";
 import { PORTAL_LABEL } from "@/lib/roles";
 import { StatCard } from "./stat-card";
@@ -9,9 +9,10 @@ import { PatientsPanel } from "@/components/patients/patients-panel";
 import { QueuePanel } from "@/components/visits/queue-panel";
 import { LabWorklist } from "@/components/lab/lab-worklist";
 import { DispensingList } from "@/components/pharmacy/dispensing-list";
+import { StockPanel } from "@/components/pharmacy/stock-panel";
 
 export type StaffRoleKey = "records" | "nurse" | "lab" | "pharmacist";
-export type StaffSection = "overview" | "patients" | "queue" | "lab" | "pharmacy";
+export type StaffSection = "overview" | "patients" | "queue" | "lab" | "pharmacy" | "stock";
 
 export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; label: string; icon: React.ComponentType<{ className?: string }> }>> = {
   records: [
@@ -31,6 +32,7 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
   pharmacist: [
     { key: "overview", label: "Overview", icon: Sparkles },
     { key: "pharmacy", label: "Dispensing", icon: Pill },
+    { key: "stock", label: "Drug stock", icon: Package },
   ],
 };
 
@@ -54,6 +56,7 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
   if (section === "queue") return <QueuePanel role={user.role} />;
   if (section === "lab") return <LabWorklist />;
   if (section === "pharmacy") return <DispensingList />;
+  if (section === "stock") return <StockPanel />;
 
   if (section === "patients") {
     return (

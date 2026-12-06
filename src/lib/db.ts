@@ -26,9 +26,10 @@ declare global {
 async function initEmbeddedPostgres(): Promise<SqlClient> {
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = new PGlite("./db/pglite-data");
-  const { seedDemoData } = await import("./demo-seed");
+  const { seedDemoData, seedDemoStock } = await import("./demo-seed");
   await runMigrations(async (text, params = []) => (await pg.query(text, params as never[])).rows as Record<string, unknown>[]);
   await seedDemoData(pg);
+  await seedDemoStock(pg);
   return {
     async query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
       const res = await pg.query(text, params as never[]);

@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { PharmacyItem } from "@/lib/ancillary-types";
+import type { Drug } from "@/lib/pharmacy-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +17,20 @@ export function DispensingList() {
   const [items, setItems] = useState<PharmacyItem[] | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
+  const [drugs, setDrugs] = useState<Drug[]>([]);
+  // per prescription, per item: what left the shelf { name typed/picked, qty }
+  const [lines, setLines] = useState<Record<string, { name: string; qty: string }>>({});
+  useEffect(() => {
+    api<{ drugs: Drug[] }>("/api/pharmacy/drugs").then((r) => r.ok && setDrugs(r.data.drugs));
+  }, []);
+  const lineOf = (p: PharmacyItem, k: number) => {
+    const set = lines[`${p.id}-${k}`];
+    if (set) return set;
+    // first guess: a formulary drug whose name starts with the prescribed drug name
+    const typed = p.items[k].drug.trim().toLowerCase();
+    const guess = typed ? drugs.find((x) => x.name.toLowerCase().startsWith(typed)) : undefined;
+    return { name: guess?.name ?? "", qty: "" };
+  };
 
   const load = useCallback(() => {
     api<{ prescriptions: PharmacyItem[] }>(`/api/pharmacy/prescriptions?view=${view}`).then((r) => r.ok && setItems(r.data.prescriptions));
@@ -28,7 +43,14 @@ export function DispensingList() {
 
   async function dispense(p: PharmacyItem) {
     setBusy(p.id);
-    const r = await api(`/api/pharmacy/prescriptions/${p.id}`, { method: "PATCH", body: { action: "dispense", note: notes[p.id] } });
+    const stockLines = p.items
+      .map((_, k) => {
+        const l = lineOf(p, k);
+        const drug = drugs.find((x) => x.name === l.name);
+        return drug && Number(l.qty) > 0 ? { drug_id: drug.id, qty: Number(l.qty) } : null;
+      })
+      .filter(Boolean);
+    const r = await api(`/api/pharmacy/prescriptions/${p.id}`, { method: "PATCH", body: { action: "dispense", note: notes[p.id], lines: stockLines } });
     setBusy(null);
     if (!r.ok) return toast.error(r.error);
     toast.success(`${p.rx_no} dispensed`);
@@ -42,6 +64,7 @@ export function DispensingList() {
         <Button size="sm" variant={view === "done" ? "default" : "outline"} onClick={() => { setItems(null); setView("done"); }}>Dispensed today</Button>
         <span className="ml-auto text-xs text-muted-foreground">refreshes automatically</span>
       </div>
+      <datalist id="formulary">{drugs.map((x) => <option key={x.id} value={x.name}>{x.stock} in stock</option>)}</datalist>
       {items === null ? (
         <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
       ) : items.length === 0 ? (
@@ -58,12 +81,20 @@ export function DispensingList() {
                 {p.allergies && <p className="flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive"><AlertTriangle className="h-3.5 w-3.5" /> Allergies: {p.allergies}</p>}
               </div>
               <table className="mt-3 w-full text-sm">
-                <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1 font-medium">Medicine</th><th className="font-medium">Dose</th><th className="font-medium">Frequency</th><th className="font-medium">Duration</th></tr></thead>
+                <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1 font-medium">Medicine</th><th className="font-medium">Dose</th><th className="font-medium">Frequency</th><th className="font-medium">Duration</th>{view === "pending" && <th className="font-medium">Stock item · qty given</th>}</tr></thead>
                 <tbody>
                   {p.items.map((i, k) => (
                     <tr key={k} className="border-b last:border-0 align-top">
                       <td className="py-1.5 font-medium">{i.drug}{i.instructions && <span className="block text-xs font-normal text-muted-foreground">{i.instructions}</span>}</td>
                       <td>{i.dosage}</td><td>{i.frequency}</td><td>{i.duration}</td>
+                      {view === "pending" && (
+                        <td className="py-1">
+                          <div className="flex gap-1.5">
+                            <Input list="formulary" className="h-8 min-w-40" placeholder="Formulary drug" value={lineOf(p, k).name} onChange={(e) => setLines({ ...lines, [`${p.id}-${k}`]: { ...lineOf(p, k), name: e.target.value } })} />
+                            <Input className="h-8 w-16" inputMode="numeric" placeholder="Qty" value={lineOf(p, k).qty} onChange={(e) => setLines({ ...lines, [`${p.id}-${k}`]: { ...lineOf(p, k), qty: e.target.value } })} />
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

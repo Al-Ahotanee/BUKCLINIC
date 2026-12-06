@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, ScrollText, Search } from "lucide-react";
+import { Download, Loader2, ScrollText, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import type { AuditPage, AuditRow } from "@/lib/reports-types";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +61,7 @@ export function AuditPanel() {
             {actions.map((a) => <SelectItem key={a} value={a}>{a.replace(/_/g, " ")}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Button asChild variant="outline" size="sm" className="ml-auto"><a href={`${base}&format=csv`} download><Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV</a></Button>
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
+import { Package,
   Activity,
   BarChart3,
   CalendarDays,
@@ -41,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StockPanel } from "@/components/pharmacy/stock-panel";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -71,10 +72,11 @@ import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "patients" | "reports" | "audit" | "users" | "schedules" | "appointments";
+export type AdminSection = "overview" | "patients" | "stock" | "reports" | "audit" | "users" | "schedules" | "appointments";
 export const ADMIN_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
   { key: "patients" as const, label: "Patients", icon: UserRound },
+  { key: "stock" as const, label: "Drug stock", icon: Package },
   { key: "reports" as const, label: "Reports", icon: BarChart3 },
   { key: "audit" as const, label: "Audit log", icon: ScrollText },
   { key: "users" as const, label: "Users", icon: Users },
@@ -110,6 +112,8 @@ export function AdminDash({ user, section }: { user: { name: string }; section: 
       return <AdminOverview adminName={user.name} />;
     case "patients":
       return <PatientsPanel role="admin" />;
+    case "stock":
+      return <StockPanel />;
     case "reports":
       return <ReportsPanel />;
     case "audit":
