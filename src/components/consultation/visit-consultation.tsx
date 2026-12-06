@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, FlaskConical, Loader2, Pill, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, FlaskConical, Loader2, Pill, Plus, Printer, Search, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { ageOf } from "@/lib/patients-types";
@@ -15,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DocumentsTab } from "./clinic-documents";
+import { PrescriptionDialog } from "./prescription-sheet";
 
 /** Doctor's consultation for one clinic visit: notes, ICD-10 diagnosis, prescription, lab requests. */
 export function VisitConsultation({ visit, onOpenChange, onDone }: { visit: Visit | null; onOpenChange: (o: boolean) => void; onDone: () => void }) {
@@ -43,6 +45,7 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
   const [rxNote, setRxNote] = useState("");
   const [busy, setBusy] = useState<"save" | "send" | "finish" | null>(null);
   const [error, setError] = useState("");
+  const [printRx, setPrintRx] = useState(false);
 
   const hydrate = useCallback((d: ConsultationData, keepDraft = false) => {
     setData(d);
@@ -138,11 +141,12 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
       </SheetHeader>
 
       <Tabs defaultValue="notes" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-4 mt-3 grid grid-cols-4">
+        <TabsList className="mx-4 mt-3 grid grid-cols-5">
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="dx">Diagnosis{dx.length ? ` (${dx.length})` : ""}</TabsTrigger>
           <TabsTrigger value="rx">Rx{sent ? " ✓" : ""}</TabsTrigger>
           <TabsTrigger value="labs">Labs{data.labs.length ? ` (${data.labs.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="docs">Docs</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <TabsContent value="notes" className="mt-0 space-y-4">
@@ -187,10 +191,19 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
               <Label htmlFor="rx-note">General instructions</Label>
               <Textarea id="rx-note" rows={2} value={rxNote} disabled={sent} onChange={(e) => setRxNote(e.target.value)} />
             </div>
-            {!sent && (
-              <Button type="button" onClick={sendRx} disabled={!!busy}>{busy === "send" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pill className="mr-2 h-4 w-4" />}Send prescription to pharmacy</Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {!sent && (
+                <Button type="button" onClick={sendRx} disabled={!!busy}>{busy === "send" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pill className="mr-2 h-4 w-4" />}Send prescription to pharmacy</Button>
+              )}
+              {data.prescription && (
+                <Button type="button" variant="outline" onClick={() => setPrintRx(true)}><Printer className="mr-2 h-4 w-4" />View / print prescription</Button>
+              )}
+            </div>
+            {!sent && data.prescription && <p className="text-xs text-muted-foreground">Save the draft first so the printed form shows your latest changes.</p>}
+            <PrescriptionDialog appointmentId={null} visitId={visit.id} open={printRx} onOpenChange={setPrintRx} />
           </TabsContent>
+
+          <TabsContent value="docs" className="mt-0"><DocumentsTab visitId={visit.id} /></TabsContent>
 
           <TabsContent value="labs" className="mt-0"><LabsTab visitId={visit.id} data={data} reload={async () => { const r = await api<ConsultationData>(`/api/consultation/${visit.id}`); if (r.ok) hydrate(r.data, true); onDone(); }} /></TabsContent>
         </div>

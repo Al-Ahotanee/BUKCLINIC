@@ -158,11 +158,14 @@ function Field({ label, value }: { label: string; value: string }) {
 /** Dialog that loads a saved prescription (or shows a live `preview`) with Print / Save as PDF. */
 export function PrescriptionDialog({
   appointmentId,
+  visitId,
   preview,
   open,
   onOpenChange,
 }: {
   appointmentId: number | null;
+  /** Clinic-visit prescription (walk-in or appointment-linked). Takes precedence over appointmentId. */
+  visitId?: number | null;
   preview?: PrescriptionDoc | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -171,9 +174,10 @@ export function PrescriptionDialog({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open || preview || appointmentId == null) return;
+    if (!open || preview || (appointmentId == null && visitId == null)) return;
     let live = true;
-    api<{ prescription: PrescriptionDoc }>(`/api/prescriptions/${appointmentId}`).then((r) => {
+    const url = visitId != null ? `/api/prescriptions/visit/${visitId}` : `/api/prescriptions/${appointmentId}`;
+    api<{ prescription: PrescriptionDoc }>(url).then((r) => {
       if (!live) return;
       if (r.ok) {
         setDoc(r.data.prescription);
@@ -183,7 +187,7 @@ export function PrescriptionDialog({
     return () => {
       live = false;
     };
-  }, [open, appointmentId, preview]);
+  }, [open, appointmentId, visitId, preview]);
 
   const shown = preview ?? doc;
   return (
