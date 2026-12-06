@@ -25,6 +25,9 @@ declare global {
 }
 async function initEmbeddedPostgres(): Promise<SqlClient> {
   const { PGlite } = await import("@electric-sql/pglite");
+  // PGlite does not create nested directories, so make sure ./db exists first.
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir("./db", { recursive: true });
   const pg = new PGlite("./db/pglite-data");
   const { seedDemoData, seedDemoStock } = await import("./demo-seed");
   await runMigrations(async (text, params = []) => (await pg.query(text, params as never[])).rows as Record<string, unknown>[]);

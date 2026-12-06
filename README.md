@@ -94,8 +94,15 @@ src/components/     site · dashboard (shell + role dashboards) · patients · v
                     chart · lab · pharmacy · billing · admin · ui (shadcn)
 src/lib/            db (Neon + PGlite) · auth (JWT + role guard) · migrations.mjs · domain modules
 docs/               SYSTEM_DESIGN.md · TODO.md · HANDOVER.md · USER_MANUAL.md · DIAGRAMS.md
-scripts/            migrate.mjs · neon-setup.sql · fetch-buk-assets.mjs
+scripts/            migrate.mjs · neon-setup.sql · fetch-buk-assets.mjs · e2e.sh (API regression)
 ```
+
+## Verification
+
+`bash scripts/e2e.sh` (with `npx next start` running) is a 37-check API regression on a fresh
+database: every role login, the full visit workflow (check-in → triage → consultation → lab →
+pharmacy → billing), reports, audit, and patient-privacy checks. `npx tsc --noEmit` and
+`npx eslint <changed files>` should stay clean.
 
 ## Documentation
 
