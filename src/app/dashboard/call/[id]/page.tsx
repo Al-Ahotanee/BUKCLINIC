@@ -16,7 +16,7 @@ interface Consultation {
   time: string;
   reason: string | null;
   status: string;
-  role: "student" | "doctor";
+  role: "patient" | "doctor";
   me: string;
   other_name: string;
   state: "early" | "open" | "ended";

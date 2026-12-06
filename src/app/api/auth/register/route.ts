@@ -4,7 +4,7 @@ import { createSession, json, fail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-// Public self-registration is for STUDENTS only. Doctors are created by the admin.
+// Public self-registration creates a patient (student) account and its patient record. Staff are created by the admin.
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as {
     name?: string;
@@ -29,8 +29,13 @@ export async function POST(req: Request) {
 
   const hash = await bcrypt.hash(password, 10);
   const rows = await query<{ id: number; role: string }>(
-    "INSERT INTO users (role, name, email, password_hash, matric_no, phone) VALUES ('student', $1, $2, $3, $4, $5) RETURNING id, role",
+    "INSERT INTO users (role, name, email, password_hash, matric_no, phone) VALUES ('patient', $1, $2, $3, $4, $5) RETURNING id, role",
     [name, email, hash, matric, phone || null]
+  );
+  const [first, ...rest] = name.split(/\s+/);
+  await query(
+    "INSERT INTO patients (user_id, category, first_name, last_name, phone, email, id_no) VALUES ($1, 'student', $2, $3, $4, $5, $6) ON CONFLICT (user_id) DO NOTHING",
+    [rows[0].id, first, rest.join(" ") || "-", phone || null, email, matric]
   );
   await createSession(rows[0]);
   return json({ ok: true });

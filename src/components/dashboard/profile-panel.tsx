@@ -80,7 +80,7 @@ export function ProfilePanel({ user }: { user: SessionUser }) {
                 </Badge>
               </dd>
             </div>
-            {user.role === "student" && user.matric_no && (
+            {user.role === "patient" && user.matric_no && (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
                 <dt className="text-muted-foreground">Matric number</dt>
                 <dd className="font-medium">{user.matric_no}</dd>

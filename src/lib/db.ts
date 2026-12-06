@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { runMigrations } from "./migrations.mjs";
 
 /**
  * Data layer for the BUK Clinic appointment system.
@@ -25,8 +26,8 @@ declare global {
 async function initEmbeddedPostgres(): Promise<SqlClient> {
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = new PGlite("./db/pglite-data");
-  const { SCHEMA_SQL, seedDemoData } = await import("./demo-seed");
-  await pg.exec(SCHEMA_SQL);
+  const { seedDemoData } = await import("./demo-seed");
+  await runMigrations(async (text, params = []) => (await pg.query(text, params as never[])).rows as Record<string, unknown>[]);
   await seedDemoData(pg);
   return {
     async query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
@@ -45,8 +46,7 @@ function neonClient(url: string): SqlClient {
   };
 }
 
-// sql.query(text, params) with $1, $2 placeholders; works over HTTP on Vercel serverless.
-export async function query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+async function rawQuery<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
   const url = process.env.DATABASE_URL || "";
   // Only genuine Postgres connection strings go to Neon; anything else
   // (e.g. a leftover SQLite URL in local env files) falls back to the
@@ -60,4 +60,22 @@ export async function query<T extends Row = Row>(text: string, params: unknown[]
   }
   const client = await globalThis.__bukClinicSql;
   return client.query<T>(text, params);
+}
+
+// Schema migrations (src/lib/migrations.mjs) run once per server instance before the first query.
+let migrated: Promise<void> | undefined;
+function ensureMigrated(): Promise<void> {
+  if (!migrated) {
+    migrated = runMigrations((text, params) => rawQuery(text, params)).catch((e) => {
+      migrated = undefined;
+      throw e;
+    });
+  }
+  return migrated;
+}
+
+// sql.query(text, params) with $1, $2 placeholders; works over HTTP on Vercel serverless.
+export async function query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+  await ensureMigrated();
+  return rawQuery<T>(text, params);
 }

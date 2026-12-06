@@ -22,7 +22,7 @@ export async function GET() {
     cancelled: number;
   }>(
     `SELECT
-       (SELECT COUNT(*)::int FROM users WHERE role='student') AS students,
+       (SELECT COUNT(*)::int FROM users WHERE role='patient') AS students,
        (SELECT COUNT(*)::int FROM users WHERE role='doctor') AS doctors,
        (SELECT COUNT(*)::int FROM appointments WHERE status='booked') AS booked,
        (SELECT COUNT(*)::int FROM appointments WHERE status='completed') AS completed,

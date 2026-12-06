@@ -16,11 +16,12 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 ### R0 — Audit and planning
 - [x] Audit repo, write docs/SYSTEM_DESIGN.md, rewrite TODO and HANDOVER
 ### R1 — Foundation: migrations, roles, core tables
-- [ ] src/lib/schema.ts versioned migrations, run automatically from db.ts (replaces manual SQL)
-- [ ] Roles: rename `student` -> `patient`; add `records`, `nurse`, `lab`, `pharmacist`
-- [ ] New tables: patients (+ backfill from existing users), visits, triage, diagnoses, icd10_codes, lab_requests, medical_certificates, referrals, immunizations, audit_log
-- [ ] Demo staff accounts in demo-seed.ts; audit helper src/lib/audit.ts
-- [ ] Dashboard shell supports every role (nav per role, role labels)
+- [x] src/lib/migrations.mjs versioned migrations (001_baseline, 002_roles, 003_clinic_core), run automatically from db.ts (no manual SQL; tested on fresh and legacy databases)
+- [x] Roles: `student` renamed `patient`; added `records`, `nurse`, `lab`, `pharmacist` (src/lib/roles.ts)
+- [x] Tables: patients (backfilled from existing patient users, patient_no BUKC-YYYY-00001), visits, triage, diagnoses, icd10_codes (67 seeded), lab_requests, medical_certificates, referrals, immunizations, audit_log; prescriptions gained visit_id + dispensing columns
+- [x] Demo staff accounts (records@, nurse@, lab@, pharmacy@buk.edu.ng, password Staff123!) in demo-seed.ts and scripts/migrate.mjs; audit helper src/lib/audit.ts
+- [x] Dashboard shell supports every role; staff overview with live counts (/api/clinic/summary); admin can create any staff role
+- [x] Self-registration now also creates the patient record
 ### R2 — Patient registration module (records officer)
 - [ ] API: POST/GET /api/patients, GET/PATCH /api/patients/[id], search by name / patient no / matric no
 - [ ] UI: Register patient form, patient search list, patient profile (biodata, next of kin, allergies, chronic conditions)

@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
 import { requireRole, json, fail } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { STAFF_ROLES } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,9 @@ export async function GET() {
   return json({ users });
 }
 
-// Admin creates a doctor account: { name, email, password, specialization }
+// Admin creates a staff account: { role, name, email, password, specialization }
 export async function POST(req: Request) {
-  const { error } = await requireRole("admin");
+  const { user: admin, error } = await requireRole("admin");
   if (error) return error;
 
   const b = (await req.json().catch(() => ({}))) as {
@@ -23,12 +25,15 @@ export async function POST(req: Request) {
     email?: string;
     password?: string;
     specialization?: string;
+    role?: string;
   };
+  const role = (STAFF_ROLES as readonly string[]).includes(b.role ?? "doctor") ? (b.role ?? "doctor") : "";
+  if (!role) return fail("Choose a valid staff role");
   const name = (b.name || "").trim();
   const email = (b.email || "").trim().toLowerCase();
   const password = b.password || "";
   const spec = (b.specialization || "").trim();
-  if (name.length < 2) return fail("Enter the doctor's name");
+  if (name.length < 2) return fail("Enter the staff member's name");
   if (!/^\S+@\S+\.\S+$/.test(email)) return fail("Enter a valid email");
   if (password.length < 8) return fail("Password must be at least 8 characters");
 
@@ -37,9 +42,10 @@ export async function POST(req: Request) {
 
   const hash = await bcrypt.hash(password, 10);
   const rows = await query<{ id: number }>(
-    "INSERT INTO users (role, name, email, password_hash, specialization) VALUES ('doctor', $1, $2, $3, $4) RETURNING id",
-    [name, email, hash, spec || null]
+    "INSERT INTO users (role, name, email, password_hash, specialization) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    [role, name, email, hash, spec || null]
   );
+  await audit(admin!, "create_user", "user", rows[0].id, `${role}: ${email}`);
   return json({ ok: true, id: rows[0].id }, 201);
 }
 

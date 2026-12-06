@@ -115,9 +115,10 @@ export interface ChatMessage {
   created_at: string;
 }
 
+import type { Role } from "./roles";
 export interface SessionUser {
   id: number;
-  role: "student" | "doctor" | "admin";
+  role: Role;
   name: string;
   email: string;
   matric_no: string | null;

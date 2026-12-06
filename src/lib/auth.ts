@@ -2,12 +2,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { query } from "./db";
+import type { Role } from "./roles";
 
 const COOKIE = "buk_session";
 
 export interface SessionUser {
   id: number;
-  role: "student" | "doctor" | "admin";
+  role: Role;
   name: string;
   email: string;
   matric_no: string | null;
@@ -84,8 +85,8 @@ export function fail(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
-// Usage: const { user, error } = await requireRole("student");
-export async function requireRole(...roles: Array<SessionUser["role"] | "">) {
+// Usage: const { user, error } = await requireRole("patient");
+export async function requireRole(...roles: Role[]) {
   const user = await getUser();
   if (!user) return { error: fail("Not logged in", 401), user: null };
   if (roles.length && !roles.includes(user.role)) return { error: fail("Forbidden", 403), user: null };

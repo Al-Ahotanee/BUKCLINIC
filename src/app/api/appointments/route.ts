@@ -14,16 +14,16 @@ const SELECT = `
 
 // Student: own appointments. Doctor: appointments assigned to them.
 export async function GET() {
-  const { user, error } = await requireRole("student", "doctor");
+  const { user, error } = await requireRole("patient", "doctor");
   if (error) return error;
-  const col = user!.role === "student" ? "a.student_id" : "a.doctor_id";
+  const col = user!.role === "patient" ? "a.student_id" : "a.doctor_id";
   const rows = await query(`${SELECT} WHERE ${col} = $1 ORDER BY a.appt_date DESC, a.appt_time DESC`, [user!.id]);
   return json({ appointments: rows });
 }
 
 // Student books an appointment.
 export async function POST(req: Request) {
-  const { user, error } = await requireRole("student");
+  const { user, error } = await requireRole("patient");
   if (error) return error;
 
   const b = (await req.json().catch(() => ({}))) as {

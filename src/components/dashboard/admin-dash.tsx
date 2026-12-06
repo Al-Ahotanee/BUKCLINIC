@@ -60,6 +60,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, StatCard } from "./stat-card";
+import { ROLE_LABEL, STAFF_ROLES, type Role, type StaffRole } from "@/lib/roles";
 import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,7 @@ interface AdminStats {
 
 interface AdminUser {
   id: number;
-  role: "student" | "doctor" | "admin";
+  role: Role;
   name: string;
   email: string;
   matric_no: string | null;
@@ -260,7 +261,7 @@ function UsersPanel() {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
   const [showForm, setShowForm] = useState(false);
-  const [f, setF] = useState({ name: "", email: "", specialization: "", password: "" });
+  const [f, setF] = useState<{ name: string; email: string; specialization: string; password: string; role: StaffRole }>({ name: "", email: "", specialization: "", password: "", role: "doctor" });
   const [busy, setBusy] = useState(false);
   const [toToggle, setToToggle] = useState<AdminUser | null>(null);
 
@@ -277,8 +278,8 @@ function UsersPanel() {
     const r = await api("/api/admin/users", { method: "POST", body: f });
     setBusy(false);
     if (r.ok) {
-      toast.success("Doctor account created", { description: `${f.name} can now log in.` });
-      setF({ name: "", email: "", specialization: "", password: "" });
+      toast.success(`${ROLE_LABEL[f.role]} account created`, { description: `${f.name} can now log in.` });
+      setF({ name: "", email: "", specialization: "", password: "", role: f.role });
       setShowForm(false);
       load();
     } else {
@@ -330,13 +331,13 @@ function UsersPanel() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All roles</SelectItem>
-            <SelectItem value="student">Students</SelectItem>
-            <SelectItem value="doctor">Doctors</SelectItem>
-            <SelectItem value="admin">Admins</SelectItem>
+            {(["patient", "doctor", "nurse", "records", "lab", "pharmacist", "admin"] as const).map((r) => (
+              <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Button className="ml-auto" onClick={() => setShowForm(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add doctor
+          <Plus className="mr-1.5 h-4 w-4" /> Add staff
         </Button>
       </div>
 
@@ -407,18 +408,29 @@ function UsersPanel() {
         </div>
       )}
 
-      {/* Add doctor dialog */}
+      {/* Add staff dialog */}
       <AlertDialog open={showForm} onOpenChange={(v) => !v && setShowForm(false)}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <Stethoscope className="h-4.5 w-4.5 text-primary" /> Create a doctor account
+              <Stethoscope className="h-4.5 w-4.5 text-primary" /> Create a staff account
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Share the temporary password with the doctor privately — they can change it from their profile.
+              Share the temporary password privately. Staff can change it from their profile.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form onSubmit={addDoctor} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="d-role">Role</Label>
+              <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as StaffRole })}>
+                <SelectTrigger id="d-role"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {STAFF_ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="d-name">Full name</Label>
               <Input id="d-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Dr. Fatima Yusuf" required />
@@ -428,7 +440,7 @@ function UsersPanel() {
               <Input id="d-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="dr.yusuf@buk.edu.ng" required />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="d-spec">Specialization</Label>
+              <Label htmlFor="d-spec">{f.role === "doctor" ? "Specialization" : "Unit / designation (optional)"}</Label>
               <Input id="d-spec" value={f.specialization} onChange={(e) => setF({ ...f, specialization: e.target.value })} placeholder="General Practitioner" />
             </div>
             <div className="space-y-1.5">
@@ -439,7 +451,7 @@ function UsersPanel() {
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <Button type="submit" disabled={busy}>
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create doctor
+                Create account
               </Button>
             </AlertDialogFooter>
           </form>

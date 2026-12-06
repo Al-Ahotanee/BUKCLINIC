@@ -5,14 +5,14 @@ export const dynamic = "force-dynamic";
 
 // Students may only message doctors; doctors may only message students.
 async function allowedPeer(user: { id: number; role: string }, peerId: number) {
-  const wantRole = user.role === "student" ? "doctor" : "student";
+  const wantRole = user.role === "patient" ? "doctor" : "patient";
   const r = await query("SELECT id FROM users WHERE id = $1 AND role = $2 AND active = TRUE", [peerId, wantRole]);
   return r.length > 0;
 }
 
 // GET /api/messages?with=<userId>  -> conversation (and marks incoming as read)
 export async function GET(req: Request) {
-  const { user, error } = await requireRole("student", "doctor");
+  const { user, error } = await requireRole("patient", "doctor");
   if (error) return error;
 
   const peer = Number(new URL(req.url).searchParams.get("with"));
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 
 // POST { to, body }
 export async function POST(req: Request) {
-  const { user, error } = await requireRole("student", "doctor");
+  const { user, error } = await requireRole("patient", "doctor");
   if (error) return error;
 
   const b = (await req.json().catch(() => ({}))) as { to?: number; body?: string };

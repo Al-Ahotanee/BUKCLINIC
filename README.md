@@ -125,3 +125,9 @@ Doctors record each consultation (complaint, history, vitals, examination, diagn
 **Appointments > Consultation record**, and can write a prescription and send it to the patient. Students see sent
 prescriptions under **Prescriptions** as a formal clinic form that can be printed or saved as a PDF. The tables are
 created automatically on first use.
+
+## Clinic record system (redesign, Dec 2026)
+
+The app is being extended into a full Patient Registration, Medical Records and Consultation Management System.
+See `docs/SYSTEM_DESIGN.md` for modules, roles and data model and `docs/TODO.md` for progress. The database schema is
+upgraded automatically by `src/lib/migrations.mjs`; `npm run migrate` only creates the admin and optional demo users.

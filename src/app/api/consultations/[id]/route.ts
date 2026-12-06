@@ -49,7 +49,7 @@ function windowState(date: string, time: string) {
 
 // Only the student and doctor on this appointment get the room name.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireRole("student", "doctor");
+  const { user, error } = await requireRole("patient", "doctor");
   if (error) return error;
 
   const { id: raw } = await params;
@@ -58,7 +58,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const a = await load(id);
   if (!a) return fail("Consultation not found", 404);
-  const isParticipant = (user!.role === "student" && a.student_id === user!.id) || (user!.role === "doctor" && a.doctor_id === user!.id);
+  const isParticipant = (user!.role === "patient" && a.student_id === user!.id) || (user!.role === "doctor" && a.doctor_id === user!.id);
   if (!isParticipant) return fail("Forbidden", 403);
   if (a.mode !== "online" || !a.room) return fail("This is an in-person appointment", 409);
   if (a.status === "cancelled") return fail("This appointment was cancelled", 409);
@@ -73,7 +73,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     status: a.status,
     role: user!.role,
     me: user!.name,
-    other_name: user!.role === "student" ? a.doctor_name : a.student_name,
+    other_name: user!.role === "patient" ? a.doctor_name : a.student_name,
   };
   if (finished) return json({ ...base, state: "ended", jitsi: null, opens_in_minutes: null });
   if (w.state === "early") return json({ ...base, state: "early", jitsi: null, opens_in_minutes: w.minutes });

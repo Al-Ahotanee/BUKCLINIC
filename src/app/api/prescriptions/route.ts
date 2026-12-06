@@ -1,16 +1,14 @@
 import { query } from "@/lib/db";
 import { requireRole, json } from "@/lib/auth";
-import { ensureRecordsSchema } from "@/lib/records-schema";
 import { parseItems } from "@/lib/prescriptions";
 
 export const dynamic = "force-dynamic";
 
 // Student: prescriptions the doctor has sent. Doctor: prescriptions they have issued (sent or draft).
 export async function GET() {
-  const { user, error } = await requireRole("student", "doctor");
+  const { user, error } = await requireRole("patient", "doctor");
   if (error) return error;
-  await ensureRecordsSchema();
-  const isStudent = user!.role === "student";
+  const isStudent = user!.role === "patient";
   const rows = await query<{
     appointment_id: number;
     rx_no: string;

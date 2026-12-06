@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 // PATCH body: { action: "cancel" | "reschedule" | "complete", date?, time? }
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireRole("student", "doctor", "admin");
+  const { user, error } = await requireRole("patient", "doctor", "admin");
   if (error) return error;
 
   const { id: rawId } = await params;
@@ -20,7 +20,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const owns =
     user!.role === "admin" ||
-    (user!.role === "student" && appt.student_id === user!.id) ||
+    (user!.role === "patient" && appt.student_id === user!.id) ||
     (user!.role === "doctor" && appt.doctor_id === user!.id);
   if (!owns) return fail("Forbidden", 403);
   if (appt.status !== "booked") return fail(`Appointment is already ${appt.status}`, 409);
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   if (b.action === "complete") {
-    if (user!.role === "student") return fail("Only doctors can mark an appointment completed", 403);
+    if (user!.role === "patient") return fail("Only doctors can mark an appointment completed", 403);
     await query("UPDATE appointments SET status = 'completed' WHERE id = $1", [id]);
     return json({ ok: true });
   }

@@ -24,8 +24,9 @@ Stack: Next.js 16 App Router, React 19, TypeScript, Tailwind 4, shadcn/ui, Neon 
 
 ## Known facts
 - The app was originally appointment-only with roles student/doctor/admin; the redesign (Dec 2026) turns it into a full
-  clinic record system. Roles after migration: patient, records, nurse, doctor, lab, pharmacist, admin.
+  clinic record system. Roles after migration: patient, records, nurse, doctor, lab, pharmacist, admin. Demo logins: see src/app/login/page.tsx (staff password Staff123!).
 - Owner's earlier requests are all done: BUK branding, Jitsi video/chat, consultation records, formal prescription form.
 
 ## Status log (newest last; add a line per batch)
 - R0: audit and planning docs written.
+- R1 (done): migrations framework (src/lib/migrations.mjs, auto-run in db.ts), roles renamed/added, core clinic tables, demo staff, StaffDash placeholder overview. Column names `appointments.student_id` / `consultation_records.student_id` still mean "patient user id" (not renamed to avoid a risky migration). Appointments and online consultation still work on users, not on patients; visits link both.

@@ -1,7 +1,6 @@
 import { query } from "@/lib/db";
 import { requireRole, json, fail } from "@/lib/auth";
 import { isValidDate } from "@/lib/slots";
-import { ensureRecordsSchema } from "@/lib/records-schema";
 import { parseItems } from "@/lib/prescriptions";
 import { EMPTY_RECORD, type ConsultationRecord, type PrescriptionData, type RecordAppointment, type RxItem } from "@/lib/records-types";
 
@@ -56,7 +55,6 @@ async function guard(params: Promise<{ appointmentId: string }>) {
   if (error) return { error };
   const id = Number((await params).appointmentId);
   if (!Number.isInteger(id)) return { error: fail("Appointment not found", 404) };
-  await ensureRecordsSchema();
   const appt = await loadAppointment(id);
   if (!appt || appt.doctor_id !== user!.id) return { error: fail("Appointment not found", 404) };
   return { user: user!, appt, id };

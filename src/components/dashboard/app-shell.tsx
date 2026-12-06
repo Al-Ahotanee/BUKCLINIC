@@ -33,8 +33,10 @@ import { initials, type SessionUser } from "@/lib/api";
 import { StudentDash, STUDENT_SECTIONS, type StudentSection } from "./student-dash";
 import { DoctorDash, DOCTOR_SECTIONS, type DoctorSection } from "./doctor-dash";
 import { AdminDash, ADMIN_SECTIONS, type AdminSection } from "./admin-dash";
+import { StaffDash, STAFF_SECTIONS, type StaffSection } from "./staff-dash";
+import { PORTAL_LABEL, type Role } from "@/lib/roles";
 
-type AnySection = StudentSection | DoctorSection | AdminSection;
+type AnySection = StudentSection | DoctorSection | AdminSection | StaffSection;
 
 interface NavItem {
   key: AnySection;
@@ -42,17 +44,17 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const NAV: Record<SessionUser["role"], NavItem[]> = {
-  student: STUDENT_SECTIONS,
+const NAV: Record<Role, NavItem[]> = {
+  patient: STUDENT_SECTIONS,
   doctor: DOCTOR_SECTIONS,
   admin: ADMIN_SECTIONS,
+  records: STAFF_SECTIONS.records,
+  nurse: STAFF_SECTIONS.nurse,
+  lab: STAFF_SECTIONS.lab,
+  pharmacist: STAFF_SECTIONS.pharmacist,
 };
 
-const ROLE_LABEL: Record<SessionUser["role"], string> = {
-  student: "Student portal",
-  doctor: "Doctor portal",
-  admin: "Admin console",
-};
+const ROLE_LABEL = PORTAL_LABEL;
 
 export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () => void }) {
   const items = NAV[user.role];
@@ -170,7 +172,7 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
                   <p className="truncate text-xs font-normal text-muted-foreground">{user.email}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {user.role === "student" && (
+                {user.role === "patient" && (
                   <>
                     <DropdownMenuItem onClick={() => setSection("profile")}>
                       <UserRound className="h-4 w-4" /> My profile
@@ -201,12 +203,14 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
 
         {/* Content */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
-          {user.role === "student" && <StudentDash user={user} section={section as StudentSection} setSection={setSection} />}
+          {user.role === "patient" && <StudentDash user={user} section={section as StudentSection} setSection={setSection} />}
           {user.role === "doctor" && <DoctorDash user={user} section={section as DoctorSection} setSection={setSection} />}
           {user.role === "admin" && <AdminDash user={user} section={section as AdminSection} />}
+          {(user.role === "records" || user.role === "nurse" || user.role === "lab" || user.role === "pharmacist") && (
+            <StaffDash user={user} section={section as StaffSection} setSection={setSection} />
+          )}
           <p className="mt-10 text-center text-xs text-muted-foreground">
-            This platform handles booking and messaging only. It does not replace physical examination — in an
-            emergency, go directly to the clinic.
+            In an emergency, go directly to the BUK Clinic. Patient records are confidential and every access is logged.
           </p>
         </main>
       </div>

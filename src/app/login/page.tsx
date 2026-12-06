@@ -13,8 +13,10 @@ import { api } from "@/lib/api";
 import { AuthShell } from "@/components/dashboard/auth-shell";
 
 const DEMO = [
-  { role: "Student", email: "musa.ibrahim@student.buk.edu.ng", password: "Student123!" },
+  { role: "Patient", email: "musa.ibrahim@student.buk.edu.ng", password: "Student123!" },
   { role: "Doctor", email: "dr.bello@buk.edu.ng", password: "Doctor123!" },
+  { role: "Records", email: "records@buk.edu.ng", password: "Staff123!" },
+  { role: "Nurse", email: "nurse@buk.edu.ng", password: "Staff123!" },
   { role: "Admin", email: "admin@buk.edu.ng", password: "Admin123!" },
 ];
 
