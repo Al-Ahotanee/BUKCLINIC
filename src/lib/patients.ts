@@ -26,8 +26,9 @@ const MAX: Record<string, number> = {
 
 export type Clean = Record<string, string | null>;
 
-/** Validates and trims the fields present in `b`. Only keys in `allowed` are considered. */
-export function cleanPatientInput(b: Record<string, unknown>, allowed: readonly string[], requireNames: boolean): { data: Clean; error?: string } {
+/** Validates and trims the fields present in `b`. Only keys in `allowed` are considered.
+ * `requireSex` enforces sex at registration (UAT finding F-03 — sex drives reference ranges and dosing). */
+export function cleanPatientInput(b: Record<string, unknown>, allowed: readonly string[], requireNames: boolean, requireSex = false): { data: Clean; error?: string } {
   const data: Clean = {};
   for (const k of allowed) {
     if (!(k in b)) continue;
@@ -37,6 +38,7 @@ export function cleanPatientInput(b: Record<string, unknown>, allowed: readonly 
   }
   if (requireNames || "first_name" in data) if (!data.first_name) return { data, error: "Enter the patient's first name" };
   if (requireNames || "last_name" in data) if (!data.last_name) return { data, error: "Enter the patient's last name" };
+  if (requireSex && !data.sex) return { data, error: "Choose the patient's sex" };
   if (data.category && !["student", "staff", "dependant", "other"].includes(data.category)) return { data, error: "Choose a valid patient category" };
   if (data.sex && !["male", "female"].includes(data.sex)) return { data, error: "Choose male or female" };
   if (data.date_of_birth) {

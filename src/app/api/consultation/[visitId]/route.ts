@@ -43,13 +43,23 @@ export async function PUT(req: Request, { params }: { params: Promise<{ visitId:
   const followUp = typeof r.follow_up_date === "string" && r.follow_up_date ? r.follow_up_date : null;
   if (followUp && !isValidDate(followUp)) return fail("Choose a valid follow-up date");
 
-  const dx: DiagnosisItem[] = (Array.isArray(b.diagnoses) ? (b.diagnoses as unknown[]) : [])
+  // Diagnoses: replace the stored list only when the request actually provides one
+  // (UAT finding F-02 — a follow-up PUT that omits `diagnoses` keeps the stored list).
+  const diagnosesProvided = Array.isArray(b.diagnoses);
+  let dx: DiagnosisItem[] = (diagnosesProvided ? (b.diagnoses as unknown[]) : [])
     .slice(0, 10)
     .map((x, i) => {
       const o = (x ?? {}) as Record<string, unknown>;
       return { icd10_code: text(o.icd10_code, 12) || null, description: text(o.description, 300), dx_type: (i === 0 ? "primary" : "secondary") as "primary" | "secondary" };
     })
     .filter((d) => d.description);
+  if (!diagnosesProvided) {
+    const stored = await query<DiagnosisItem>(
+      "SELECT icd10_code, description, dx_type FROM diagnoses WHERE visit_id = $1 ORDER BY (dx_type = 'primary') DESC, id",
+      [visitId]
+    );
+    if (stored.length) dx = stored;
+  }
 
   const items: RxItem[] = (Array.isArray(b.prescription?.items) ? (b.prescription!.items as unknown[]) : [])
     .slice(0, 20)
@@ -87,12 +97,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ visitId:
     ]
   );
 
-  // Diagnoses: replace the list.
-  await query("DELETE FROM diagnoses WHERE visit_id = $1", [visitId]);
-  for (const d of dx) {
-    await query("INSERT INTO diagnoses (visit_id, patient_id, icd10_code, description, dx_type, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [
-      visitId, visit.patient_id, d.icd10_code, d.description, d.dx_type, user!.id,
-    ]);
+  // Diagnoses: replace the stored list only when the request provided one; otherwise keep it.
+  if (diagnosesProvided) {
+    await query("DELETE FROM diagnoses WHERE visit_id = $1", [visitId]);
+    for (const d of dx) {
+      await query("INSERT INTO diagnoses (visit_id, patient_id, icd10_code, description, dx_type, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [
+        visitId, visit.patient_id, d.icd10_code, d.description, d.dx_type, user!.id,
+      ]);
+    }
   }
 
   // Prescription

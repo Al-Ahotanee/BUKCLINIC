@@ -3,13 +3,14 @@ import { addDaysISO } from "./api";
 import { isValidDate, nowLagos } from "./slots";
 import { MAX_REPORT_DAYS, type Count, type ReportData, type RevenueData } from "./reports-types";
 
-/** Reads ?from=&to= (YYYY-MM-DD). Defaults to the last 30 days; swaps reversed dates; caps the span. */
+/** Reads ?from=&to= (YYYY-MM-DD). Defaults to the last 30 days; rejects reversed ranges; caps the span. */
 export function parseRange(params: URLSearchParams): { from: string; to: string; error?: string } {
   const today = nowLagos().date;
   let to = params.get("to") || today;
   let from = params.get("from") || addDaysISO(to, -29);
   if (!isValidDate(from) || !isValidDate(to)) return { from, to, error: "Choose valid dates" };
-  if (from > to) [from, to] = [to, from];
+  // UAT finding F-05: a reversed range is rejected with a clear message instead of being swapped silently.
+  if (from > to) return { from, to, error: "Choose a valid range: the start date must not be after the end date" };
   const days = (new Date(to + "T00:00:00Z").getTime() - new Date(from + "T00:00:00Z").getTime()) / 86400000 + 1;
   if (days > MAX_REPORT_DAYS) return { from, to, error: `Choose a range of at most ${MAX_REPORT_DAYS} days` };
   return { from, to };

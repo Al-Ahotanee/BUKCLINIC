@@ -54,13 +54,14 @@ req PATCH /api/admin/users /tmp/uat-admin.txt "{\"id\":$MUSA_UID,\"action\":\"un
 login musa.ibrahim@student.buk.edu.ng /tmp/uat-musa.txt Student123! | rg -q '"ok":true' && { PASS=$((PASS+1)); echo "  ok: musa logs in after unlock"; } || { FAIL=$((FAIL+1)); echo "  FAIL: musa login after unlock"; }
 
 echo "== S2. public self-registration =="
-req POST /api/auth/register /tmp/uat-none.txt '{"name":"Portal Selfreg","email":"selfreg@student.buk.edu.ng","password":"Selfreg123!","matric_no":"UG99/SELF/0001","phone":"08030004444"}'; ok "$S" 200 "register new student"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"Portal Selfreg","email":"selfreg@student.buk.edu.ng","password":"Selfreg123!","matric_no":"UG99/SELF/0001","phone":"08030004444","sex":"male"}'; ok "$S" 200 "register new student"
 login selfreg@student.buk.edu.ng /tmp/uat-selfreg.txt Selfreg123! | rg -q '"ok":true' && { PASS=$((PASS+1)); echo "  ok: selfreg login"; } || { FAIL=$((FAIL+1)); echo "  FAIL: selfreg login"; }
 req GET /api/patients/me /tmp/uat-selfreg.txt; okc 2 "selfreg patient record exists (patient_no: $(printf '%s' "$B" | rg -o 'BUKC-[0-9-]+' | head -1))"
-req POST /api/auth/register /tmp/uat-none.txt '{"name":"Portal Selfreg","email":"selfreg@student.buk.edu.ng","password":"Selfreg123!","matric_no":"UG99/SELF/0002"}'; ok "$S" 409 "register duplicate email = 409"
-req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"weak@student.buk.edu.ng","password":"short","matric_no":"UG99/WEAK/0001"}'; ok "$S" 400 "register weak password = 400"
-req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"not-an-email","password":"LongEnough1!","matric_no":"UG99/WEAK/0002"}'; ok "$S" 400 "register invalid email = 400"
-req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"nomatric@student.buk.edu.ng","password":"LongEnough1!"}'; ok "$S" 400 "register missing matric = 400"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"Portal Selfreg","email":"selfreg@student.buk.edu.ng","password":"Selfreg123!","matric_no":"UG99/SELF/0002","sex":"male"}'; ok "$S" 409 "register duplicate email = 409"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"weak@student.buk.edu.ng","password":"short","matric_no":"UG99/WEAK/0001","sex":"male"}'; ok "$S" 400 "register weak password = 400"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"not-an-email","password":"LongEnough1!","matric_no":"UG99/WEAK/0002","sex":"male"}'; ok "$S" 400 "register invalid email = 400"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"nomatric@student.buk.edu.ng","password":"LongEnough1!","sex":"male"}'; ok "$S" 400 "register missing matric = 400"
+req POST /api/auth/register /tmp/uat-none.txt '{"name":"X Y","email":"nosex@student.buk.edu.ng","password":"LongEnough1!","matric_no":"UG99/WEAK/0003"}'; ok "$S" 400 "register missing sex = 400 (F-03 guard)"
 
 echo "== S3. patient registration module =="
 req POST /api/patients /tmp/uat-records.txt '{"category":"student","first_name":"Uat","last_name":"Probe","sex":"female","date_of_birth":"2004-02-02","phone":"08022223333","id_no":"UG99/UAT/0001","blood_group":"A+","allergies":"Penicillin","chronic":"None","nok_name":"Kin","nok_phone":"08022224444","portal_email":"uat.probe@student.buk.edu.ng","portal_password":"Probe1234!"}'
@@ -135,6 +136,7 @@ req PUT "/api/consultation/$VID" /tmp/uat-doctor.txt '{"record":{"history":"3 da
 req GET "/api/prescriptions/visit/$VID" /tmp/uat-probe.txt; ok "$S" 404 "patient cannot see unsent prescription = 404"
 req PUT "/api/consultation/$VID" /tmp/uat-doctor.txt '{"diagnoses":[{"icd10_code":"G44.2","description":"Tension-type headache"}],"prescription":{"items":[{"drug":"Paracetamol 500 mg tablet","dosage":"1 tab","frequency":"8 hourly","duration":"2 days"}],"instructions":"Fluids and rest"},"send_prescription":true}'; okc 2 "prescription sent"
 req GET "/api/prescriptions/visit/$VID" /tmp/uat-probe.txt; okc 2 "patient sees sent prescription"
+req PUT "/api/consultation/$VID" /tmp/uat-doctor.txt '{"prescription":{"items":[{"drug":"Paracetamol 500 mg tablet","dosage":"1 tab","frequency":"8 hourly","duration":"2 days"}],"instructions":"Fluids and rest"},"send_prescription":true}'; okc 2 "rx-only PUT keeps stored diagnoses (F-02 fallback)"
 req POST "/api/consultation/$VID/labs" /tmp/uat-doctor.txt '{"tests":[{"test_name":"Full blood count (FBC)"},{"test_name":"Packed cell volume (PCV)"}]}'; okc 2 "two lab requests added"
 req GET "/api/lab/requests?view=pending" /tmp/uat-doctor.txt
 LID=$(printf '%s' "$B" | python3 -c "import sys,json;print([r['id'] for r in json.load(sys.stdin)['requests'] if r['test_name']=='Full blood count (FBC)'][0])")
@@ -160,7 +162,9 @@ printf '%s' "$B" | rg -q '"status":"awaiting_lab"' && { PASS=$((PASS+1)); echo "
 echo "== S7. laboratory =="
 req GET "/api/lab/requests?view=pending" /tmp/uat-lab.txt; printf '%s' "$B" | rg -q "Full blood count" && { PASS=$((PASS+1)); echo "  ok: pending worklist shows FBC"; } || { FAIL=$((FAIL+1)); echo "  FAIL: pending worklist shows FBC"; }
 req GET /api/lab/requests /tmp/uat-musa.txt; ok "$S" 403 "patient cannot list lab requests = 403"
-req PATCH "/api/lab/requests/$LID2" /tmp/uat-lab.txt '{"action":"result","result_value":"36 %","flag":"normal","reference_range":"36-46 %"}'; RESULT_EARLY=$S; echo "  info: result entered before sample collection -> $S (observation: no collected-status guard)"
+req PATCH "/api/lab/requests/$LID2" /tmp/uat-lab.txt '{"action":"result","result_value":"36 %","flag":"normal","reference_range":"36-46 %"}'; ok "$S" 409 "result before sample collection = 409 (F-01 guard)"
+req PATCH "/api/lab/requests/$LID2" /tmp/uat-lab.txt '{"action":"collect"}'; okc 2 "PCV sample collected"
+req PATCH "/api/lab/requests/$LID2" /tmp/uat-lab.txt '{"action":"result","result_value":"36 %","flag":"normal","reference_range":"36-46 %"}'; okc 2 "PCV result entered"
 req PATCH "/api/lab/requests/$LID" /tmp/uat-lab.txt '{"action":"collect"}'; okc 2 "sample collected"
 req PATCH "/api/lab/requests/$LID" /tmp/uat-lab.txt '{"action":"result","result_value":"Normal ranges","flag":"normal"}'; okc 2 "result entered"
 req PATCH "/api/lab/requests/$LID" /tmp/uat-lab.txt '{"action":"result","result_value":"Again"}'; ok "$S" 409 "double result = 409"
@@ -223,7 +227,7 @@ login nurse2@buk.edu.ng /tmp/uat-none.txt TempPass123! | rg -q '"ok":true' && { 
 req PATCH /api/admin/users /tmp/uat-admin.txt "{\"id\":$N2,\"active\":false}"; okc 2 "admin deactivates nurse2"
 login nurse2@buk.edu.ng /tmp/uat-none.txt NewNurse123! | rg -q '"ok"' && { FAIL=$((FAIL+1)); echo "  FAIL: deactivated login allowed"; } || { PASS=$((PASS+1)); echo "  ok: deactivated login blocked"; }
 req PATCH /api/admin/users /tmp/uat-admin.txt "{\"id\":$N2,\"active\":true}"; okc 2 "admin reactivates nurse2"
-req GET "/api/admin/reports?from=2026-12-31&to=2026-01-01" /tmp/uat-admin.txt; printf '%s' "$B" | rg -q '"from":"2026-01-01","to":"2026-12-31"' && { PASS=$((PASS+1)); echo "  ok: reversed range normalised (swap)"; } || { FAIL=$((FAIL+1)); echo "  FAIL: reversed range normalised"; }
+req GET "/api/admin/reports?from=2026-12-31&to=2026-01-01" /tmp/uat-admin.txt; ok "$S" 400 "reversed range = 400 (F-05 guard)"
 req GET "/api/admin/reports?from=2025-01-01&to=2026-12-31" /tmp/uat-admin.txt; ok "$S" 400 "report range over 366 days = 400"
 req GET "/api/admin/reports?from=2026-01-01&to=2026-12-31&format=csv&report=visits" /tmp/uat-admin.txt; printf '%s' "$B" | head -1 | rg -q ',' && { PASS=$((PASS+1)); echo "  ok: visits CSV export"; } || { FAIL=$((FAIL+1)); echo "  FAIL: visits CSV export"; }
 req GET "/api/admin/audit?q=check_in" /tmp/uat-admin.txt; printf '%s' "$B" | rg -q "check_in" && { PASS=$((PASS+1)); echo "  ok: audit search check_in"; } || { FAIL=$((FAIL+1)); echo "  FAIL: audit search check_in"; }
@@ -259,9 +263,8 @@ echo "== S13. clinic settings and profile =="
 req GET /api/clinic/settings /tmp/uat-none.txt; printf '%s' "$B" | rg -q '"clinic_name"' && { PASS=$((PASS+1)); echo "  ok: public settings"; } || { FAIL=$((FAIL+1)); echo "  FAIL: public settings"; }
 req PUT /api/clinic/settings /tmp/uat-admin.txt '{"hacker_key":"x"}'; ok "$S" 400 "settings unknown key = 400"
 LONG_PHONE=$(printf '7%.0s' $(seq 1 60))
-req PUT /api/clinic/settings /tmp/uat-admin.txt "{\"phone\":\"$LONG_PHONE\"}"
-STORED=$(printf '%s' "$B" | python3 -c "import sys,json;print(json.load(sys.stdin)['settings']['phone'])" 2>/dev/null)
-ok "$([ ${#STORED} -eq 40 ] && echo yes)" "yes" "settings value over cap silently truncated to 40 chars (observation)"
+req PUT /api/clinic/settings /tmp/uat-admin.txt "{\"phone\":\"$LONG_PHONE\"}"; ok "$S" 400 "settings value over cap = 400 (F-04 guard)"
+req PUT /api/clinic/settings /tmp/uat-admin.txt '{"phone":"+234 803 000 0000"}'; okc 2 "settings value within cap accepted"
 req PUT /api/clinic/settings /tmp/uat-records.txt '{"phone":"+234"}'; ok "$S" 403 "records cannot change settings = 403"
 req PATCH /api/profile /tmp/uat-musa.txt '{"phone":"08031110000"}'; okc 2 "profile phone update"
 req GET /api/followups /tmp/uat-records.txt; okc 2 "follow-ups list"
@@ -270,5 +273,5 @@ req GET /api/patients/me/chart /tmp/uat-probe.txt; printf '%s' "$B" | rg -q "Pai
 req GET /api/patients/me/chart /tmp/uat-probe.txt; printf '%s' "$B" | rg -q "3 days headache" && { FAIL=$((FAIL+1)); echo "  FAIL: history text leaked to patient"; } || { PASS=$((PASS+1)); echo "  ok: history text hidden from patient"; }
 
 echo
-echo "DEEP UAT RESULT: $PASS passed, $FAIL failed (observation: lab result-before-collect status $RESULT_EARLY)"
+echo "DEEP UAT RESULT: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

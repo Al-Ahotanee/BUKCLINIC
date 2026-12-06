@@ -85,7 +85,18 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] scripts/uat-deep.sh: deep acceptance suite (179 checks, run after e2e.sh on the same DB) — auth hardening (lockout 429 + admin unlock + deactivate), self-registration validation, patient registration (duplicates, field-level role limits, photo rules), appointments (double-book, past date, cancel), visits (duplicate check-in, triage ranges, priority, queue-board privacy), consultation (ICD-10, certificate/referral numbering, rx send rules), lab (collect/result, double result), pharmacy (over-dispense, negative qty, ledger math), billing (auto-charges, payment/discount/void rules, waive/reopen, price-list roles), admin (staff create, reset-password flow, report range rules, CSV, schedule overlap), messaging, notifications, settings, follow-ups. 179/179 on the production build.
 - [x] Browser walkthrough (agent-browser, headless Chromium): 7 roles + 4 public pages, 40+ screens, ~60 interactions, full visit lifecycle once entirely through the UI, 50 screenshots — 0 console errors, 0 page errors.
 - [x] Verdict: PASS (37 e2e + 179 deep = 216/216). Findings: 6 low/info observations (docs/UAT.md) — F-01 lab result before collection (process gap), F-02 rx send needs same-request diagnosis (API contract), F-03 optional patient sex, F-04 settings silent truncation, F-05 report range swap, F-06 consultation tab strip overlay. None blocking; deliverable: BUK_Clinic_UAT_Report.docx (+ PDF, + uat-screenshots/).
-- [ ] (future maintenance release) fix F-01 (require collected before result) and F-06 (tab strip z-order); decide F-03 policy; document F-02 API contract
+- [x] (maintenance release R17) all six UAT findings fixed and re-verified — see R17 below
+- [ ] (future maintenance release) SMS/WhatsApp reminders; browser-visual pass on a real Vercel deploy
+
+### R17 — UAT findings fix release (Dec 2026)
+- [x] F-01 (process integrity): PATCH /api/lab/requests/[id] now REJECTS action=result unless status = 'collected' (409 "Collect the sample before entering a result"); lab worklist UI shows "Enter result" only on collected rows. UAT re-run: result-before-collect = 409
+- [x] F-02 (API contract): PUT /api/consultation/[visitId] falls back to the STORED diagnoses when the body omits `diagnoses` (stored list kept, used for the send-prescription validation); a body that includes `diagnoses` still replaces the list. UAT re-run: rx-only PUT = 200
+- [x] F-03 (data quality): patient sex is REQUIRED at registration — POST /api/patients (cleanPatientInput requireSex), POST /api/auth/register (self-registration validates sex male|female and writes it into the patient row), records PatientFormSheet (sex select required, no "Not stated"), /register page (male/female radio pair). Existing null-sex rows are untouched (historical data)
+- [x] F-04: clinic settings PUT rejects values over their SETTING_MAX cap with 400 + a named message instead of silently truncating; settings panel inputs now carry maxLength
+- [x] F-05: report ranges with from > to are rejected with 400 ("the start date must not be after the end date") instead of being swapped silently; the Reports UI already constrains dates (min/max) so it is unaffected
+- [x] F-06 (cosmetic): consultation sheet TabsList had grid-cols-5 for SIX triggers (the 6th wrapped under the scroll area) — now grid-cols-6 + shrink-0 + relative z-10
+- [x] Verification: `npx tsc --noEmit` clean, `next build` clean, scripts/e2e.sh 37/37, scripts/uat-deep.sh 185/185 (was 179 checks; +4 new guard checks + +2 lab-flow steps) on a fresh DB production build
+- [x] docs/UAT.md findings table updated to Fixed/verified; TODO + HANDOVER updated (this entry)
 
 ## Nice-to-haves after the redesign (not blocking)
 - Low-stock count on pharmacist overview; per-batch expiry tracking; dispensing history report

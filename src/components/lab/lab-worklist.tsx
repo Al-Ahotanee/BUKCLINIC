@@ -69,7 +69,7 @@ export function LabWorklist() {
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="capitalize">{l.status}</Badge>
                 {l.status === "requested" && <Button size="sm" variant="outline" onClick={() => collect(l)}>Collect sample</Button>}
-                {(l.status === "requested" || l.status === "collected") && <Button size="sm" onClick={() => setEntering(l)}>Enter result</Button>}
+                {l.status === "collected" && <Button size="sm" onClick={() => setEntering(l)}>Enter result</Button>}
                 {l.status === "completed" && <Button size="sm" variant="outline" onClick={() => setReportOf(l.visit_id)}><Printer className="mr-1.5 h-3.5 w-3.5" /> Report</Button>}
               </div>
             </li>

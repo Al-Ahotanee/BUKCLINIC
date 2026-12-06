@@ -147,7 +147,8 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
       </SheetHeader>
 
       <Tabs defaultValue="notes" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-4 mt-3 grid grid-cols-5">
+        {/* UAT finding F-06: six tabs need six columns; shrink-0 + z-10 keep the strip above the scrolling content. */}
+        <TabsList className="relative z-10 mx-4 mt-3 grid shrink-0 grid-cols-6">
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="dx">Diagnosis{dx.length ? ` (${dx.length})` : ""}</TabsTrigger>
           <TabsTrigger value="rx">Rx{sent ? " ✓" : ""}</TabsTrigger>

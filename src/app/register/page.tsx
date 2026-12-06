@@ -13,7 +13,7 @@ import { AuthShell } from "@/components/dashboard/auth-shell";
 
 export default function Register() {
   const router = useRouter();
-  const [f, setF] = useState({ name: "", email: "", matric_no: "", phone: "", password: "" });
+  const [f, setF] = useState({ name: "", email: "", matric_no: "", phone: "", sex: "", password: "" });
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,6 +23,7 @@ export default function Register() {
     if (f.name.trim().length < 2) return "Enter your full name";
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return "Enter a valid email";
     if (!f.matric_no.trim()) return "Matric / registration number is required";
+    if (f.sex !== "male" && f.sex !== "female") return "Choose your sex";
     if (f.password.length < 8) return "Password must be at least 8 characters";
     return "";
   }
@@ -77,6 +78,28 @@ export default function Register() {
               <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input id="phone" value={f.phone} onChange={set("phone")} inputMode="tel" placeholder="0803 000 0000" className="h-11 pl-9" />
             </div>
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="sex">Sex</Label>
+          <div className="grid grid-cols-2 gap-3">
+            {(["male", "female"] as const).map((s) => (
+              <label
+                key={s}
+                className={"flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium capitalize transition-colors " + (f.sex === s ? "border-primary bg-primary/10 text-primary" : "border-input bg-background hover:bg-muted/50")}
+              >
+                <input
+                  type="radio"
+                  name="sex"
+                  value={s}
+                  checked={f.sex === s}
+                  onChange={() => setF({ ...f, sex: s })}
+                  className="h-4 w-4 accent-[var(--primary)]"
+                  required
+                />
+                {s}
+              </label>
+            ))}
           </div>
         </div>
         <div className="space-y-1.5">

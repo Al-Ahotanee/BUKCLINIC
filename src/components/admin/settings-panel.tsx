@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Save, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { DEFAULT_CLINIC_SETTINGS, SETTING_KEYS, SETTING_LABEL, type ClinicSettings } from "@/lib/clinic-settings";
+import { DEFAULT_CLINIC_SETTINGS, SETTING_KEYS, SETTING_LABEL, SETTING_MAX, type ClinicSettings } from "@/lib/clinic-settings";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,7 @@ export function SettingsPanel() {
                 value={form[k]}
                 onChange={(e) => setForm({ ...form, [k]: e.target.value })}
                 placeholder={DEFAULT_CLINIC_SETTINGS[k]}
+                maxLength={SETTING_MAX[k]}
               />
             </div>
           ))}

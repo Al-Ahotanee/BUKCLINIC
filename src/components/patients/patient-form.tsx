@@ -67,6 +67,11 @@ export function PatientFormSheet({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (full && !editing && !f.sex) {
+      setError("Choose the patient's sex");
+      toast.error("Choose the patient's sex");
+      return;
+    }
     setBusy(true);
     setError("");
     const body: Form = { ...f };
@@ -95,13 +100,13 @@ export function PatientFormSheet({
       <Input id={`pf-${k}`} type={opts.type ?? "text"} value={f[k]} onChange={(e) => set(k, e.target.value)} required={opts.required} placeholder={opts.placeholder} list={opts.list} disabled={!full && !["blood_group", "genotype"].includes(k)} />
     </div>
   );
-  const S = (k: string, label: string, options: readonly string[], disabled = false) => (
+  const S = (k: string, label: string, options: readonly string[], disabled = false, required = false) => (
     <div className="space-y-1.5">
-      <Label htmlFor={`pf-${k}`}>{label}</Label>
-      <Select value={f[k] || NONE} onValueChange={(v) => set(k, v === NONE ? "" : v)} disabled={disabled}>
+      <Label htmlFor={`pf-${k}`}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Select value={f[k] || (required ? "" : NONE)} onValueChange={(v) => set(k, v === NONE ? "" : v)} disabled={disabled} required={required}>
         <SelectTrigger id={`pf-${k}`}><SelectValue placeholder="Select" /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>Not stated</SelectItem>
+          {!required && <SelectItem value={NONE}>Not stated</SelectItem>}
           {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
         </SelectContent>
       </Select>
@@ -135,7 +140,7 @@ export function PatientFormSheet({
                     {T("last_name", "Surname", { required: true })}
                     {T("first_name", "First name", { required: true })}
                     {T("other_names", "Other names")}
-                    {S("sex", "Sex", ["male", "female"])}
+                    {S("sex", "Sex", ["male", "female"], false, true)}
                     {T("date_of_birth", "Date of birth", { type: "date" })}
                     {S("marital_status", "Marital status", MARITAL)}
                     {S("state_of_origin", "State of origin", NIGERIAN_STATES)}

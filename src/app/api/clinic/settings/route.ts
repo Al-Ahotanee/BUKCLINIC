@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { requireRole, json, fail } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { SETTING_KEYS, SETTING_MAX, type ClinicSettings } from "@/lib/clinic-settings";
+import { DEFAULT_CLINIC_SETTINGS, SETTING_KEYS, SETTING_LABEL, SETTING_MAX, type ClinicSettings } from "@/lib/clinic-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -14,14 +14,16 @@ export async function GET() {
 }
 
 // Admin: update the settings used on letterheads and printable documents. Body: { key: value, ... }
+// Values above a key's length cap are rejected with 400 (UAT finding F-04) instead of being truncated silently.
 export async function PUT(req: Request) {
   const { user, error } = await requireRole("admin");
   if (error) return error;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const entries = SETTING_KEYS.filter((k) => typeof b[k] === "string").map((k) => {
-    const v = String(b[k]).trim().slice(0, SETTING_MAX[k] ?? 200);
-    return { key: k, value: v };
-  });
+  const entries = SETTING_KEYS.filter((k) => typeof b[k] === "string").map((k) => ({ key: k, value: String(b[k]).trim() }));
+  for (const e of entries) {
+    const cap = SETTING_MAX[e.key as keyof ClinicSettings] ?? 200;
+    if (e.value.length > cap) return fail(`"${SETTING_LABEL[e.key as keyof ClinicSettings] ?? e.key}" is limited to ${cap} characters`, 400);
+  }
   if (!entries.length) return fail("Nothing to update");
   for (const e of entries) {
     await query("INSERT INTO clinic_settings (key, value, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()", [e.key, e.value]);

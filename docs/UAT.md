@@ -2,6 +2,10 @@
 
 **Verdict: PASS — 216/216 automated checks passed; browser walkthrough with 0 console errors.**
 
+**Update (R17 fix release, 6 December 2026): all six findings below are FIXED and re-verified —
+e2e.sh 37/37 + uat-deep.sh 185/185 on a fresh database (the suite now probes each guard).
+See the “Retest after fixes (R17)” section.**
+
 Full report (19 pages, with figures and the complete check log): `BUK_Clinic_UAT_Report.docx`
 in the project deliverables. This file is the repository summary.
 
@@ -42,16 +46,31 @@ in the project deliverables. This file is the repository summary.
 - Revenue: ₦7,200 invoiced, ₦3,500 collected (₦3,000 cash + ₦500 POS = 83%/17%) — matches all four payments.
 - Document numbering continuous: MC-2612-00001/00002, REF-2612-00001, RXV-2612-00001…00005, RCT-2612-00001…00003, BUKC-2026-00001…00007.
 
-## Findings (all Low/Info — none blocking)
+## Findings (all Low/Info — none blocking) — ALL FIXED IN R17
 
-| ID | Severity | Finding | Recommendation |
+| ID | Severity | Finding | Resolution (verified by retest) |
 |---|---|---|---|
-| F-01 | Low (process) | Lab result can be entered before sample collection (no collected-status guard; UI offers both buttons) | Require `collected` before result, or auto-mark collected on result |
-| F-02 | Low (API contract) | `send_prescription` validates diagnoses from the request body only, not stored ones | Fall back to stored diagnoses or document the contract |
-| F-03 | Low (data quality) | Patient `sex` is optional (API + form); clinically relevant | Make required or prompt at first clinical contact |
-| F-04 | Info | Clinic settings over-cap values silently truncated to the per-key cap | Acceptable; stricter validation optional |
-| F-05 | Info | Report reversed date range silently swapped (documented normalization) | Acceptable |
-| F-06 | Low (cosmetic) | Consultation sheet tab strip click target can be covered at some scroll positions (keyboard nav works) | Raise tab strip stacking context |
+| F-01 | Low (process) | Lab result can be entered before sample collection (no collected-status guard; UI offers both buttons) | **Fixed** — API rejects result with 409 unless status = `collected`; worklist shows “Enter result” only on collected rows. Retest: result-before-collect = 409 |
+| F-02 | Low (API contract) | `send_prescription` validates diagnoses from the request body only, not stored ones | **Fixed** — a PUT that omits `diagnoses` falls back to the stored list (kept unchanged); a body with `diagnoses` still replaces it. Retest: rx-only PUT = 200 |
+| F-03 | Low (data quality) | Patient `sex` is optional (API + form); clinically relevant | **Fixed** — sex required at registration: staff API (400 without it), self-registration API + form (radio pair), records form (required select). Retest: register missing sex = 400 |
+| F-04 | Info | Clinic settings over-cap values silently truncated to the per-key cap | **Fixed** — over-cap value rejected with 400 and a named message; panel inputs carry `maxLength`. Retest: 60-char phone = 400 |
+| F-05 | Info | Report reversed date range silently swapped (documented normalization) | **Fixed** — reversed range rejected with 400 (“the start date must not be after the end date”); the Reports UI date pickers already constrain `min`/`max`. Retest: reversed range = 400 |
+| F-06 | Low (cosmetic) | Consultation sheet tab strip click target can be covered at some scroll positions (keyboard nav works) | **Fixed** — the strip declared 5 grid columns for 6 triggers (6th wrapped); now `grid-cols-6` + `shrink-0` + `relative z-10` |
+
+## Retest after fixes (R17, 6 December 2026)
+
+```bash
+npx next build
+rm -rf db && JWT_SECRET=<secret> npx next start -p 3200
+bash scripts/e2e.sh      # 37 checks  -> 37 passed, 0 failed
+bash scripts/uat-deep.sh # 185 checks -> 185 passed, 0 failed
+```
+
+The deep suite grew from 179 to 185 checks: new guard probes (result-before-collect 409,
+rx-only consultation PUT 200, register-missing-sex 400, settings over-cap 400 + in-cap 200,
+reversed report range 400) and the PCV collect/result steps that follow the F-01 guard in the
+lab flow. Existing patients registered before R17 may still have `sex = null`; the field is
+required only for new registrations.
 
 ## Outstanding (deployment-level, not product defects)
 
@@ -59,11 +78,3 @@ in the project deliverables. This file is the repository summary.
 - Production must set `DATABASE_URL` (Neon) and a strong `JWT_SECRET`.
 - Repeat this UAT against the hosted deployment before go-live.
 
-## Re-running
-
-```bash
-npx next build
-rm -rf db && JWT_SECRET=<secret> npx next start -p 3200
-bash scripts/e2e.sh      # 37 checks
-bash scripts/uat-deep.sh # 179 checks (run after e2e.sh on the same DB)
-```

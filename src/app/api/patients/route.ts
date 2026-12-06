@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const { user, error } = await requireRole("records", "admin");
   if (error) return error;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const { data, error: err } = cleanPatientInput(b, ALL_FIELDS, true);
+  const { data, error: err } = cleanPatientInput(b, ALL_FIELDS, true, true);
   if (err) return fail(err);
 
   if (data.id_no) {

@@ -23,6 +23,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return json({ ok: true });
   }
   if (b.action === "result") {
+    // Process-integrity guard (UAT finding F-01): a result may only be entered
+    // after the sample has been collected, so the worklist reflects reality.
+    if (row.status !== "collected") return fail("Collect the sample before entering a result", 409);
     const value = text(b.result_value, 200);
     const comment = text(b.result_text, 1000);
     if (!value && !comment) return fail("Enter a result value or a comment");
