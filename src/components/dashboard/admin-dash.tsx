@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  BarChart3,
   CalendarDays,
   CalendarX2,
   CheckCircle2,
@@ -10,11 +11,13 @@ import {
   Hourglass,
   Loader2,
   Plus,
+  ScrollText,
   Search,
   ShieldAlert,
   Sparkles,
   Stethoscope,
   Trash2,
+  UserRound,
   UserRoundCheck,
   UserRoundX,
   Users,
@@ -60,14 +63,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, StatCard } from "./stat-card";
+import { PatientsPanel } from "@/components/patients/patients-panel";
+import { ReportsPanel } from "@/components/admin/reports-panel";
+import { AuditPanel } from "@/components/admin/audit-panel";
 import { ROLE_LABEL, STAFF_ROLES, type Role, type StaffRole } from "@/lib/roles";
 import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "users" | "schedules" | "appointments";
+export type AdminSection = "overview" | "patients" | "reports" | "audit" | "users" | "schedules" | "appointments";
 export const ADMIN_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
+  { key: "patients" as const, label: "Patients", icon: UserRound },
+  { key: "reports" as const, label: "Reports", icon: BarChart3 },
+  { key: "audit" as const, label: "Audit log", icon: ScrollText },
   { key: "users" as const, label: "Users", icon: Users },
   { key: "schedules" as const, label: "Doctor schedules", icon: Clock },
   { key: "appointments" as const, label: "All appointments", icon: CalendarDays },
@@ -97,6 +106,12 @@ export function AdminDash({ user, section }: { user: { name: string }; section: 
   switch (section) {
     case "overview":
       return <AdminOverview adminName={user.name} />;
+    case "patients":
+      return <PatientsPanel role="admin" />;
+    case "reports":
+      return <ReportsPanel />;
+    case "audit":
+      return <AuditPanel />;
     case "users":
       return <UsersPanel />;
     case "schedules":

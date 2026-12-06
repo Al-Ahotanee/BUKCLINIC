@@ -47,8 +47,9 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Patient portal: "My health record" menu item (student-dash.tsx section `record`) using GET /api/patients/me/chart: same tabs, but only visits the doctor has started, completed lab results, sent prescriptions; never history/examination text or private notes
 - [ ] (later) patient photo + QR on card; chart print/PDF summary; admin "Patients" menu entry (do with R7); allergy alert banner inside the consultation sheet already exists
 ### R7 — Reports, audit and admin
-- [ ] Reports: visits per day, top diagnoses, category and gender split, doctor workload, CSV export
-- [ ] Audit log viewer, role management for all staff roles
+- [x] Reports (admin menu "Reports"): GET /api/admin/reports?from&to (max 366 days) -> totals, visits/day, top diagnoses, category/gender/visit-type split, doctor workload, top lab tests; CSV via ?format=csv&report=visits|per_day|diagnoses|workload (formula-injection safe, visit list has no patient names). Logic src/lib/reports.ts, UI src/components/admin/reports-panel.tsx
+- [x] Audit log viewer (admin menu "Audit log"): GET /api/admin/audit?q&action&before (50 per page), UI src/components/admin/audit-panel.tsx. Admin "Patients" menu added (PatientsPanel role=admin). Role management for all staff roles was already in Users (STAFF_ROLES)
+- [ ] (later) audit: log successful/failed logins; export audit CSV; report print view; wait-time statistics
 ### R8 — Polish and documentation
 - [ ] Landing page copy for the new system scope, README, user manual, ERD / use-case / flow diagrams for the project report
 - [ ] Verify everything on a deployed build with one account per role
