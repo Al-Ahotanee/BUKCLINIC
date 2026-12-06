@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Stethoscope } from "lucide-react";
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
+import { useClinicSettings } from "@/lib/clinic-settings-client";
 
 type Board = {
   date: string;
@@ -20,6 +21,7 @@ type Board = {
 export default function QueueBoardPage() {
   const [data, setData] = useState<Board | null>(null);
   const [clock, setClock] = useState("");
+  const clinic = useClinicSettings();
 
   useEffect(() => {
     const tick = () => setClock(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" }).format(new Date()));
@@ -40,8 +42,8 @@ export default function QueueBoardPage() {
         <div className="flex items-center gap-4">
           <img src={BRAND.logoLocal} alt="" className="h-14 w-14 rounded-full bg-white p-1 object-contain" />
           <div>
-            <h1 className="text-2xl font-extrabold uppercase tracking-wide">Bayero University Clinic</h1>
-            <p className="text-sm text-white/70">Consultation queue · {data ? new Date(data.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "…"}</p>
+            <h1 className="text-2xl font-extrabold uppercase tracking-wide">{clinic.name}</h1>
+            <p className="text-sm text-white/70">{clinic.clinic_name} · consultation queue · {data ? new Date(data.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "…"}</p>
           </div>
         </div>
         <p className="text-4xl font-bold tabular-nums text-[#7BC5D4]">{clock}</p>
@@ -84,7 +86,7 @@ export default function QueueBoardPage() {
       </section>
 
       <footer className="flex items-center justify-between border-t border-white/15 px-8 py-4 text-sm text-white/60">
-        <p className="flex items-center gap-2"><Stethoscope className="h-4 w-4" /> In an emergency, go straight to the nursing station.</p>
+        <p className="flex items-center gap-2"><Stethoscope className="h-4 w-4" /> In an emergency, go straight to the nursing station. {clinic.working_hours}</p>
         <p className="flex items-center gap-3">
           <span>updated {data?.updated ?? "…"}</span>
           <Link href="/" className="underline decoration-white/40 hover:decoration-white">Clinic portal</Link>

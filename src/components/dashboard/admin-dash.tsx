@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Receipt, Package,
+import { Receipt, Package, Settings2,
   Activity,
   BarChart3,
   CalendarDays,
@@ -69,12 +69,13 @@ import { EmptyState, StatCard } from "./stat-card";
 import { PatientsPanel } from "@/components/patients/patients-panel";
 import { ReportsPanel } from "@/components/admin/reports-panel";
 import { AuditPanel } from "@/components/admin/audit-panel";
+import { SettingsPanel } from "@/components/admin/settings-panel";
 import { ROLE_LABEL, STAFF_ROLES, type Role, type StaffRole } from "@/lib/roles";
 import { ModeBadge } from "@/components/consultation/join-call-button";
 import { StatusBadge } from "./student-dash";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "patients" | "stock" | "billing" | "reports" | "audit" | "users" | "schedules" | "appointments";
+export type AdminSection = "overview" | "patients" | "stock" | "billing" | "reports" | "audit" | "users" | "schedules" | "appointments" | "settings";
 export const ADMIN_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
   { key: "patients" as const, label: "Patients", icon: UserRound },
@@ -85,6 +86,7 @@ export const ADMIN_SECTIONS = [
   { key: "users" as const, label: "Users", icon: Users },
   { key: "schedules" as const, label: "Doctor schedules", icon: Clock },
   { key: "appointments" as const, label: "All appointments", icon: CalendarDays },
+  { key: "settings" as const, label: "Clinic settings", icon: Settings2 },
 ];
 
 interface AdminStats {
@@ -142,6 +144,8 @@ export function AdminDash({ user, section }: { user: { name: string }; section: 
       return <SchedulesPanel />;
     case "appointments":
       return <AllAppts />;
+    case "settings":
+      return <SettingsPanel />;
   }
 }
 

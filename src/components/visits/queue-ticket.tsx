@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { formatDatePlain } from "@/lib/api";
 import { PRIORITY_LABEL, TYPE_LABEL, type Visit } from "@/lib/visits-types";
 import { BRAND } from "@/lib/brand";
+import { useClinicSettings } from "@/lib/clinic-settings-client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BrandImage } from "@/components/site/brand-image";
@@ -17,13 +18,14 @@ export type TicketVisit = Pick<Visit, "patient_name" | "patient_no" | "visit_dat
 
 /** Small thermal/queue ticket: prints on its own via the .rx-print-area rules. */
 export function QueueTicketSheet({ v }: { v: TicketVisit }) {
+  const clinic = useClinicSettings();
   return (
     <div className="rx-print-area mx-auto w-[300px] max-w-full bg-white p-5 text-center text-slate-900 shadow-md ring-1 ring-slate-200">
       <div className="flex items-center justify-center gap-2 text-left">
         <BrandImage sources={[BRAND.logoLocal, BRAND.logoRemote]} alt="" className="h-8 w-8 object-contain" fallback={<CrestFallback className="h-8 w-7" />} />
         <div className="leading-tight">
-          <p className="text-[11px] font-extrabold uppercase tracking-wide">Bayero University Clinic</p>
-          <p className="text-[10px] text-slate-500">Consultation queue ticket</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-wide">{clinic.name}</p>
+          <p className="text-[10px] text-slate-500">{clinic.clinic_name} · queue ticket</p>
         </div>
       </div>
       <div className="mt-4 border-y-2 border-dashed border-slate-300 py-3">

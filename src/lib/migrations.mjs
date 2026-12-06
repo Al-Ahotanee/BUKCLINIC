@@ -299,6 +299,21 @@ export const MIGRATIONS = [
       `ALTER TABLE patients ADD COLUMN IF NOT EXISTS photo_url TEXT`,
     ],
   },
+  {
+    id: "010_clinic_settings",
+    // Editable clinic identity used by letterheads and printable documents. Values are placeholders the admin edits.
+    statements: [
+      `CREATE TABLE IF NOT EXISTS clinic_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `INSERT INTO clinic_settings (key, value) VALUES
+         ('name', 'Bayero University, Kano'),
+         ('clinic_name', 'University Clinic'),
+         ('address', 'BUK Campus, Kano, Nigeria'),
+         ('phone', ''),
+         ('email', 'clinic@buk.edu.ng'),
+         ('working_hours', 'Monday – Friday 8:00 – 16:00')
+       ON CONFLICT (key) DO NOTHING`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */
