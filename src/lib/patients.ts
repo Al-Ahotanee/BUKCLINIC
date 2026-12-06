@@ -10,8 +10,11 @@ export const PATIENT_COLUMNS = `p.id, p.patient_no, p.user_id, (p.user_id IS NOT
   p.nationality, p.occupation, p.id_no, p.faculty, p.department, p.level, p.blood_group, p.genotype, p.allergies,
   p.chronic_conditions, p.nok_name, p.nok_relationship, p.nok_phone, p.nok_address, p.active, p.created_at::text AS created_at`;
 
+/** Single-patient reads include the photo; list/search reads do not (the data URL can be large). */
+export const PATIENT_COLUMNS_WITH_PHOTO = `${PATIENT_COLUMNS}, p.photo_url`;
+
 export async function getPatient(id: number): Promise<Patient | undefined> {
-  const rows = await query<Patient>(`SELECT ${PATIENT_COLUMNS} FROM patients p WHERE p.id = $1`, [id]);
+  const rows = await query<Patient>(`SELECT ${PATIENT_COLUMNS_WITH_PHOTO} FROM patients p WHERE p.id = $1`, [id]);
   return rows[0];
 }
 

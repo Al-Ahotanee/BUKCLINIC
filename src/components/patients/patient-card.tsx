@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { CATEGORY_LABEL, ageOf, fullName, type Patient } from "@/lib/patients-types";
-import { formatDatePlain } from "@/lib/api";
+import { api, formatDatePlain } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BrandImage } from "@/components/site/brand-image";
 import { CrestFallback } from "@/components/site/logo";
+import { QrCode } from "./qr-code";
 
 /** Credit-card style patient ID card (85.6 x 54 mm proportions). Prints on its own via the .rx-print-area rules. */
 export function PatientCard({ p }: { p: Patient }) {
@@ -31,7 +33,16 @@ export function PatientCard({ p }: { p: Patient }) {
             <div><dt className="text-slate-500">Blood group / Genotype</dt><dd className="font-semibold">{p.blood_group || "—"} / {p.genotype || "—"}</dd></div>
           </dl>
         </div>
-        <div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-[9px] text-slate-400">Photo</div>
+        <div className="flex flex-col items-center gap-1">
+          {p.photo_url ? (
+            <img src={p.photo_url} alt={fullName(p)} className="h-[54px] w-[54px] rounded-md border border-slate-300 bg-slate-50 object-cover" />
+          ) : (
+            <div className="flex h-[54px] w-[54px] items-center justify-center rounded-md border-2 border-dashed border-slate-300 text-[9px] text-slate-400">Photo</div>
+          )}
+          <div className="text-slate-900" title={`Scan to look up ${p.patient_no}`}>
+            <QrCode text={p.patient_no} className="h-[54px] w-[54px]" />
+          </div>
+        </div>
       </div>
       <p className="px-3 pt-1.5 text-[8.5px] leading-snug text-slate-500">
         Issued {formatDatePlain(p.created_at.slice(0, 10))}. Present this card at the clinic records desk. If found, return to BUK Clinic, Kano.
@@ -40,15 +51,27 @@ export function PatientCard({ p }: { p: Patient }) {
   );
 }
 
+/** Opens the patient card and refetches the patient first so the photo (single-read column) is fresh. */
 export function PatientCardDialog({ patient, open, onOpenChange }: { patient: Patient | null; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const [fresh, setFresh] = useState<Patient | null>(null);
+  useEffect(() => {
+    if (!open || !patient) return;
+    let live = true;
+    api<{ patient: Patient }>(`/api/patients/${patient.id}`).then((r) => live && r.ok && setFresh(r.data.patient));
+    return () => {
+      live = false;
+      setFresh(null);
+    };
+  }, [open, patient]);
+  const d = fresh ?? patient;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rx-dialog max-w-md bg-slate-100 dark:bg-slate-900">
         <DialogHeader className="rx-hide-print">
           <DialogTitle>Patient card</DialogTitle>
-          <DialogDescription>Print on card stock or save as PDF.</DialogDescription>
+          <DialogDescription>Print on card stock or save as PDF. The QR code opens the patient number for search.</DialogDescription>
         </DialogHeader>
-        {patient && <PatientCard p={patient} />}
+        {d && <PatientCard p={d} />}
         <div className="rx-hide-print flex justify-end">
           <Button size="sm" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" /> Print card</Button>
         </div>

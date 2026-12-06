@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/dashboard/stat-card";
 import { PatientFormSheet } from "./patient-form";
 import { PatientCardDialog } from "./patient-card";
+import { PatientPhoto } from "./photo-upload";
 import { PatientChart } from "@/components/chart/patient-chart";
 
 function initialsOf(p: Patient) {
@@ -133,7 +134,7 @@ function ProfileSheet({ patient, role, onClose, onEdit, onCard }: { patient: Pat
           <>
             <SheetHeader className="border-b p-5">
               <div className="flex items-center gap-3">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary">{initialsOf(d)}</span>
+                <PatientPhoto patient={d} canUpload={role === "records" || role === "admin"} onUpdated={setFresh} className="h-14 w-14" />
                 <div className="min-w-0">
                   <SheetTitle className="truncate">{fullName(d)}</SheetTitle>
                   <SheetDescription>

@@ -31,6 +31,8 @@ export type Patient = {
   nok_relationship: string | null;
   nok_phone: string | null;
   nok_address: string | null;
+  /** Passport photo as a small data URL (only present on single-patient reads, never in search lists). */
+  photo_url: string | null;
   active: boolean;
   created_at: string;
 };

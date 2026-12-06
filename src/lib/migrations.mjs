@@ -292,6 +292,13 @@ export const MIGRATIONS = [
       SERVICE_INSERT,
     ],
   },
+  {
+    id: "009_patient_photo",
+    // Patient passport photo stored as a data URL (small, resized client-side; capped server-side).
+    statements: [
+      `ALTER TABLE patients ADD COLUMN IF NOT EXISTS photo_url TEXT`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */
