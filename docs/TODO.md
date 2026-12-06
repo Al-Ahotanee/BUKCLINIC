@@ -43,8 +43,9 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Pharmacy dispensing (pharmacist menu "Dispensing"): GET /api/pharmacy/prescriptions, PATCH .../[id] action dispense; allergy warning; completes the visit
 - [ ] (later) lab results visible to the patient (R6 portal); printable lab report; drug stock list for pharmacy
 ### R6 — Medical record (patient chart) and portal
-- [ ] Chart: timeline of visits, vitals trend chart, diagnoses, prescriptions, labs, immunisations, certificates
-- [ ] Patient portal: my record summary, lab results, certificates, immunisations
+- [x] Chart (staff): GET /api/patients/[id]/chart (doctor, nurse, admin; records officers excluded on purpose). UI src/components/chart/patient-chart.tsx = tabs Summary / Visits timeline / Vitals trend chart + table / Lab results / Medicines / Vaccines (nurse+doctor can add/remove, POST/DELETE /api/patients/[id]/immunizations) / Documents. Shown as the "Medical record" tab in the patient profile sheet (PatientsPanel) for doctor and nurse
+- [x] Patient portal: "My health record" menu item (student-dash.tsx section `record`) using GET /api/patients/me/chart: same tabs, but only visits the doctor has started, completed lab results, sent prescriptions; never history/examination text or private notes
+- [ ] (later) patient photo + QR on card; chart print/PDF summary; admin "Patients" menu entry (do with R7); allergy alert banner inside the consultation sheet already exists
 ### R7 — Reports, audit and admin
 - [ ] Reports: visits per day, top diagnoses, category and gender split, doctor workload, CSV export
 - [ ] Audit log viewer, role management for all staff roles

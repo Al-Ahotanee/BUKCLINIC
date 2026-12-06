@@ -7,6 +7,7 @@ import {
   CalendarX2,
   CheckCircle2,
   Clock,
+  HeartPulse,
   Loader2,
   MessageSquareText,
   Pill,
@@ -48,15 +49,17 @@ import { EmptyState, StatCard } from "./stat-card";
 import { Messages } from "./messages";
 import { SlotPicker } from "./slot-picker";
 import { ProfilePanel } from "./profile-panel";
+import { PatientChart } from "@/components/chart/patient-chart";
 import { PrescriptionsPanel } from "./prescriptions-panel";
 import { JoinCallButton, ModeBadge } from "@/components/consultation/join-call-button";
 import { cn } from "@/lib/utils";
 
-export type StudentSection = "overview" | "book" | "appointments" | "prescriptions" | "messages" | "profile";
+export type StudentSection = "overview" | "book" | "appointments" | "record" | "prescriptions" | "messages" | "profile";
 export const STUDENT_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: LayoutIcon },
   { key: "book" as const, label: "Book appointment", icon: CalendarPlus },
   { key: "appointments" as const, label: "My appointments", icon: CalendarDays },
+  { key: "record" as const, label: "My health record", icon: HeartPulse },
   { key: "prescriptions" as const, label: "Prescriptions", icon: Pill },
   { key: "messages" as const, label: "Messages", icon: MessageSquareText },
   { key: "profile" as const, label: "Profile", icon: UserRound },
@@ -88,6 +91,8 @@ export function StudentDash({
       return <Book onBooked={() => setSection("appointments")} />;
     case "appointments":
       return <Mine />;
+    case "record":
+      return <PatientChart mode="patient" />;
     case "prescriptions":
       return <PrescriptionsPanel />;
     case "messages":

@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/dashboard/stat-card";
 import { PatientFormSheet } from "./patient-form";
 import { PatientCardDialog } from "./patient-card";
+import { PatientChart } from "@/components/chart/patient-chart";
 
 function initialsOf(p: Patient) {
   return ((p.first_name[0] ?? "") + (p.last_name[0] ?? "")).toUpperCase();
@@ -123,9 +124,11 @@ function ProfileSheet({ patient, role, onClose, onEdit, onCard }: { patient: Pat
   }, [p]);
   const d = fresh ?? p;
   const canEdit = role === "records" || role === "admin" || role === "nurse" || role === "doctor";
+  // Clinical history is for clinical staff only; the records desk sees demographics.
+  const showChart = role === "doctor" || role === "nurse" || role === "admin";
   return (
     <Sheet open={!!p} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
         {d && (
           <>
             <SheetHeader className="border-b p-5">
@@ -144,10 +147,11 @@ function ProfileSheet({ patient, role, onClose, onEdit, onCard }: { patient: Pat
               </div>
             </SheetHeader>
             <Tabs defaultValue="bio" className="flex min-h-0 flex-1 flex-col">
-              <TabsList className="mx-5 mt-4 grid grid-cols-3">
+              <TabsList className={`mx-5 mt-4 grid ${showChart ? "grid-cols-4" : "grid-cols-3"}`}>
                 <TabsTrigger value="bio">Biodata</TabsTrigger>
                 <TabsTrigger value="clinical">Medical info</TabsTrigger>
                 <TabsTrigger value="nok">Next of kin</TabsTrigger>
+                {showChart && <TabsTrigger value="chart">Medical record</TabsTrigger>}
               </TabsList>
               <div className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 pb-6">
                 <TabsContent value="bio">
@@ -176,6 +180,7 @@ function ProfileSheet({ patient, role, onClose, onEdit, onCard }: { patient: Pat
                     <Row label="Chronic conditions" value={d.chronic_conditions || "None reported"} />
                   </dl>
                 </TabsContent>
+                {showChart && <TabsContent value="chart" className="pt-2"><PatientChart mode="staff" patientId={d.id} /></TabsContent>}
                 <TabsContent value="nok">
                   <dl>
                     <Row label="Name" value={d.nok_name} />
