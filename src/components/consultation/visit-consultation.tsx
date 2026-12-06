@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DocumentsTab } from "./clinic-documents";
+import { NursingNotes } from "@/components/visits/nursing-notes";
 import { PrescriptionDialog } from "./prescription-sheet";
 
 /** Doctor's consultation for one clinic visit: notes, ICD-10 diagnosis, prescription, lab requests. */
@@ -150,6 +151,7 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
           <TabsTrigger value="dx">Diagnosis{dx.length ? ` (${dx.length})` : ""}</TabsTrigger>
           <TabsTrigger value="rx">Rx{sent ? " ✓" : ""}</TabsTrigger>
           <TabsTrigger value="labs">Labs{data.labs.length ? ` (${data.labs.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="nursing">Nursing</TabsTrigger>
           <TabsTrigger value="docs">Docs</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -177,6 +179,8 @@ function Form({ visit, onOpenChange, onDone }: { visit: Visit; onOpenChange: (o:
           </TabsContent>
 
           <TabsContent value="dx" className="mt-0"><DiagnosisTab dx={dx} setDx={setDx} /></TabsContent>
+
+          <TabsContent value="nursing" className="mt-0"><NursingNotes visitId={data.visit.id} canAdd={false} /></TabsContent>
 
           <TabsContent value="rx" className="mt-0 space-y-3">
             {sent && <p className="rounded-lg bg-emerald-600/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">Prescription {data.prescription?.rx_no} was sent to the pharmacy{data.prescription?.dispensed_at ? " and has been dispensed." : "."}</p>}

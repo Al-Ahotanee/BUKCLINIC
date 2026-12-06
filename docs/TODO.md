@@ -58,8 +58,9 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] R9b: dispensing takes optional lines [{drug_id, qty}] and deducts stock (409 if insufficient); dispensing list has per-item formulary + qty inputs; doctor prescription drug field autocompletes from formulary (datalist, shows in/out of stock); low-stock and expiry alert banners in stock panel
 - [ ] (later) low-stock count on pharmacist overview; per-batch expiry tracking (alerts now use the received batch's expiry while the drug has any stock); dispensing history report
 ### R10 — Nursing and follow-up
-- [ ] R10a: nursing notes per visit (nurse), medication administration / procedures done (injection, dressing) log
-- [ ] R10b: follow-up date in consultation + "Follow-ups due" list for records/doctor; patient sees upcoming follow-up in portal
+- [x] R10a: migration 007_nursing_notes; GET/POST /api/visits/[id]/nursing (nurse/admin add, doctor read; append-only, never patients); UI src/components/visits/nursing-notes.tsx ("Notes" button on nurse queue rows, read-only "Nursing" tab in doctor consultation). Types: nurse types: observation/procedure/medication_given/education/other
+- [x] R10b: GET /api/followups?days=N (overdue 30 days back included; hidden once patient has a later visit) + FollowUpsPanel (menu "Follow-ups" for records, nurse, doctor). Patient portal already showed follow-up dates in My health record (R6)
+- [ ] (later) nursing notes inside the printable chart summary; SMS/WhatsApp reminder for follow-ups
 ### R11 — Billing and payments (clinic management)
 - [ ] R11a: migration 006 services (price list), invoices, invoice_items, payments; auto-add consultation/lab/drug charges per visit; cashier role OR records handles payment
 - [ ] R11b: receipts (printable), outstanding balances, daily revenue report + CSV

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
+import { CalendarClock,
   CalendarCheck2,
   CalendarDays,
   CalendarX2,
@@ -39,15 +39,17 @@ import { StatusBadge } from "./student-dash";
 import { JoinCallButton, ModeBadge } from "@/components/consultation/join-call-button";
 import { RecordSheet } from "@/components/consultation/record-sheet";
 import { DoctorQueue } from "@/components/visits/doctor-queue";
+import { FollowUpsPanel } from "@/components/visits/followups-panel";
 import { PatientsPanel } from "@/components/patients/patients-panel";
 import { cn } from "@/lib/utils";
 
-export type DoctorSection = "overview" | "queue" | "appointments" | "patients" | "messages";
+export type DoctorSection = "overview" | "queue" | "appointments" | "patients" | "followups" | "messages";
 export const DOCTOR_SECTIONS = [
   { key: "overview" as const, label: "Overview", icon: Sparkles },
   { key: "queue" as const, label: "Patient queue", icon: ClipboardList },
   { key: "appointments" as const, label: "Appointments", icon: CalendarDays },
   { key: "patients" as const, label: "Patients", icon: Users },
+  { key: "followups" as const, label: "Follow-ups", icon: CalendarClock },
   { key: "messages" as const, label: "Messages", icon: MessageSquareText },
 ];
 
@@ -71,6 +73,7 @@ export function DoctorDash({
   if (section === "queue") return <DoctorQueue doctorId={user.id} />;
   if (section === "appointments") return <DocAppts />;
   if (section === "patients") return <PatientsPanel role="doctor" />;
+  if (section === "followups") return <FollowUpsPanel />;
   return (
     <div>
       <p className="mb-4 text-sm text-muted-foreground">Conversations with your students. Replies are private and one-to-one.</p>

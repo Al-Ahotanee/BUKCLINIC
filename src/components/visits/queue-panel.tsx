@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/dashboard/stat-card";
 import { cn } from "@/lib/utils";
 import { CheckInSheet } from "./check-in-sheet";
 import { TriageSheet } from "./triage-sheet";
+import { NursingSheet } from "./nursing-notes";
 
 export const PRIORITY_CLS = {
   routine: "bg-muted text-muted-foreground",
@@ -34,6 +35,7 @@ export function QueuePanel({ role }: { role: Role }) {
   const [showAll, setShowAll] = useState(false);
   const [checkIn, setCheckIn] = useState(false);
   const [triage, setTriage] = useState<Visit | null>(null);
+  const [notesFor, setNotesFor] = useState<Visit | null>(null);
 
   const load = useCallback(() => {
     api<{ visits: Visit[] }>("/api/visits").then((r) => r.ok && setVisits(r.data.visits));
@@ -120,6 +122,7 @@ export function QueuePanel({ role }: { role: Role }) {
                   </div>
                   {!closed && (
                     <div className="flex items-center gap-1.5">
+                      {canTriage && <Button size="sm" variant="ghost" onClick={() => setNotesFor(v)}>Notes</Button>}
                       {canTriage && ["registered", "triage", "waiting_doctor"].includes(v.status) && (
                         <Button size="sm" variant={v.triaged ? "outline" : "default"} onClick={() => setTriage(v)}><Stethoscope className="mr-1 h-3.5 w-3.5" />{v.triaged ? "Vitals" : "Triage"}</Button>
                       )}
@@ -136,6 +139,7 @@ export function QueuePanel({ role }: { role: Role }) {
       )}
 
       <CheckInSheet open={checkIn} onOpenChange={setCheckIn} onDone={load} />
+      <NursingSheet visit={notesFor} canAdd onOpenChange={(o) => !o && setNotesFor(null)} />
       <TriageSheet visit={triage} onOpenChange={(o) => !o && setTriage(null)} onDone={load} />
     </div>
   );

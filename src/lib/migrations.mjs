@@ -241,6 +241,17 @@ export const MIGRATIONS = [
       DRUG_INSERT,
     ],
   },
+  {
+    id: "007_nursing_notes",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS nursing_notes (
+        id SERIAL PRIMARY KEY, visit_id INT NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+        patient_id INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+        note_type TEXT NOT NULL DEFAULT 'observation' CHECK (note_type IN ('observation','procedure','medication_given','education','other')),
+        note TEXT NOT NULL, created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE INDEX IF NOT EXISTS idx_nursing_visit ON nursing_notes (visit_id)`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */
