@@ -182,6 +182,19 @@ export const MIGRATIONS = [
       `ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS dispense_note TEXT`,
     ],
   },
+  {
+    id: "004_visit_consultation",
+    // Consultation records and prescriptions can now belong to a clinic VISIT (walk-ins have no appointment and
+    // may have no portal login), so appointment_id / student_id become optional and visit_id is unique.
+    statements: [
+      `ALTER TABLE consultation_records ALTER COLUMN appointment_id DROP NOT NULL`,
+      `ALTER TABLE consultation_records ALTER COLUMN student_id DROP NOT NULL`,
+      `ALTER TABLE consultation_records ADD COLUMN IF NOT EXISTS patient_id INT REFERENCES patients(id) ON DELETE CASCADE`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_consultation_visit ON consultation_records (visit_id)`,
+      `ALTER TABLE prescriptions ALTER COLUMN appointment_id DROP NOT NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_prescription_visit ON prescriptions (visit_id)`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */

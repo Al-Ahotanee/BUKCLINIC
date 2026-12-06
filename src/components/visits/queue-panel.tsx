@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { CheckInSheet } from "./check-in-sheet";
 import { TriageSheet } from "./triage-sheet";
 
-const PRIORITY_CLS = {
+export const PRIORITY_CLS = {
   routine: "bg-muted text-muted-foreground",
   urgent: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   emergency: "bg-destructive/15 text-destructive",

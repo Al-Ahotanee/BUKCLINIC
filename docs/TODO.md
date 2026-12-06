@@ -33,8 +33,10 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 - [x] Nurse triage (PUT /api/visits/[id]/triage): vitals with range validation, BMI auto, abnormal-vital warnings, priority, "Save & send to doctor" sets status waiting_doctor
 - [ ] (later) show the queue to doctors (done in R4 with consultation) and to admin; SMS/print queue ticket
 ### R4 — Consultation (doctor) on top of visits
-- [ ] Doctor queue, SOAP consultation, ICD-10 diagnosis picker, link existing record/prescription to visit_id
-- [ ] Lab requests from consultation, referral letter, medical certificate (printable)
+- [x] Doctor queue ("Patient queue" in doctor menu), visit-based consultation sheet (notes/SOAP, ICD-10 diagnosis picker, prescription, lab requests); migration 004 makes consultation_records/prescriptions visit-keyed (appointment_id + student_id now optional)
+- [x] Lab requests from consultation (POST/DELETE /api/consultation/[visitId]/labs); results display in the consultation when the lab completes (R5 writes them)
+- [ ] R4b: referral letter + medical certificate (create from consultation, printable, numbered REF-/MC-)
+- [ ] R4c: printable prescription for visit-based Rx (existing PrescriptionSheet is appointment-based: add a visit variant, e.g. GET /api/prescriptions/visit/[visitId]); notify walk-in patients without a portal account is not possible (no user)
 ### R5 — Laboratory and pharmacy
 - [ ] Lab worklist and result entry; results visible to doctor and patient
 - [ ] Pharmacy worklist, dispensing of sent prescriptions
