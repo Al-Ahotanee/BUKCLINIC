@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FlaskConical, Loader2 } from "lucide-react";
+import { FlaskConical, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { ageOf } from "@/lib/patients-types";
@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/dashboard/stat-card";
 import { cn } from "@/lib/utils";
+import { LabReportDialog } from "./lab-report";
 
 const FLAG_CLS = { normal: "text-emerald-600", high: "text-amber-600", low: "text-amber-600", critical: "text-destructive font-semibold" } as const;
 
@@ -23,6 +24,7 @@ export function LabWorklist() {
   const [view, setView] = useState<"pending" | "done">("pending");
   const [items, setItems] = useState<LabWorkItem[] | null>(null);
   const [entering, setEntering] = useState<LabWorkItem | null>(null);
+  const [reportOf, setReportOf] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api<{ requests: LabWorkItem[] }>(`/api/lab/requests?view=${view}`).then((r) => r.ok && setItems(r.data.requests));
@@ -68,6 +70,7 @@ export function LabWorklist() {
                 <Badge variant="secondary" className="capitalize">{l.status}</Badge>
                 {l.status === "requested" && <Button size="sm" variant="outline" onClick={() => collect(l)}>Collect sample</Button>}
                 {(l.status === "requested" || l.status === "collected") && <Button size="sm" onClick={() => setEntering(l)}>Enter result</Button>}
+                {l.status === "completed" && <Button size="sm" variant="outline" onClick={() => setReportOf(l.visit_id)}><Printer className="mr-1.5 h-3.5 w-3.5" /> Report</Button>}
               </div>
             </li>
           ))}
@@ -78,6 +81,7 @@ export function LabWorklist() {
           {entering && <ResultForm key={entering.id} item={entering} onClose={() => setEntering(null)} onSaved={load} />}
         </SheetContent>
       </Sheet>
+      <LabReportDialog visitId={reportOf} onOpenChange={(o) => !o && setReportOf(null)} />
     </div>
   );
 }

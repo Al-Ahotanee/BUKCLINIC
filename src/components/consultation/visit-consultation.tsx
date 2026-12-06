@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DocumentsTab } from "./clinic-documents";
 import { NursingNotes } from "@/components/visits/nursing-notes";
 import { PrescriptionDialog } from "./prescription-sheet";
+import { LabReportDialog } from "@/components/lab/lab-report";
 
 /** Doctor's consultation for one clinic visit: notes, ICD-10 diagnosis, prescription, lab requests. */
 export function VisitConsultation({ visit, onOpenChange, onDone }: { visit: Visit | null; onOpenChange: (o: boolean) => void; onDone: () => void }) {
@@ -287,6 +288,7 @@ function LabsTab({ visitId, data, reload }: { visitId: number; data: Consultatio
   const [urgent, setUrgent] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const active = new Set(data.labs.map((l) => l.test_name));
 
   async function request() {
@@ -307,7 +309,15 @@ function LabsTab({ visitId, data, reload }: { visitId: number; data: Consultatio
   return (
     <div className="space-y-4">
       {data.labs.length > 0 && (
-        <ul className="space-y-2">
+        <div className="space-y-2">
+          {data.labs.some((l) => l.status === "completed") && (
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={() => setReportOpen(true)}>
+                <Printer className="mr-1.5 h-3.5 w-3.5" /> Print lab report
+              </Button>
+            </div>
+          )}
+          <ul className="space-y-2">
           {data.labs.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
               <FlaskConical className="h-4 w-4 text-primary" />
@@ -325,7 +335,8 @@ function LabsTab({ visitId, data, reload }: { visitId: number; data: Consultatio
               {l.status === "requested" && <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Cancel ${l.test_name}`} onClick={() => cancel(l.id)}><X className="h-4 w-4" /></Button>}
             </li>
           ))}
-        </ul>
+          </ul>
+        </div>
       )}
       <div className="space-y-3 rounded-xl border p-4">
         <p className="text-sm font-semibold">Request tests</p>
@@ -350,6 +361,7 @@ function LabsTab({ visitId, data, reload }: { visitId: number; data: Consultatio
           <Button type="button" onClick={request} disabled={busy || picked.length === 0}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Send request ({picked.length})</Button>
         </div>
       </div>
+      <LabReportDialog visitId={reportOpen ? visitId : null} onOpenChange={setReportOpen} />
     </div>
   );
 }

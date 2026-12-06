@@ -30,6 +30,7 @@ export async function loadChart(patientId: number, audience: "staff" | "patient"
   let recRows: Array<{ visit_id: number; history: string | null; examination: string | null; treatment_plan: string | null; advice: string | null; follow_up_date: string | null }> = [];
   let rxRows: Array<{ visit_id: number; rx_no: string; items: unknown; instructions: string | null; dispensed_at: string | null }> = [];
   let labRows: Array<ChartLab & { visit_id: number }> = [];
+  let nurseRows: Array<{ visit_id: number; note_type: string; note: string; created_by_name: string | null; created_at: string }> = [];
 
   if (ids.length) {
     dxRows = await query("SELECT visit_id, icd10_code, description, dx_type FROM diagnoses WHERE visit_id = ANY($1) ORDER BY dx_type, id", [ids]);
@@ -53,6 +54,15 @@ export async function loadChart(patientId: number, audience: "staff" | "patient"
        FROM lab_requests WHERE visit_id = ANY($1) AND ${audience === "patient" ? "status = 'completed'" : "status <> 'cancelled'"} ORDER BY id`,
       [ids]
     );
+    if (audience === "staff") {
+      // Nursing notes are for clinical staff only (nurse/admin write, doctor reads, records never).
+      nurseRows = await query(
+        `SELECT visit_id, note_type, note, created_by_name, created_at::text AS created_at FROM
+           (SELECT n.visit_id, n.note_type, n.note, u.name AS created_by_name, n.created_at, n.id FROM nursing_notes n LEFT JOIN users u ON u.id = n.created_by WHERE n.visit_id = ANY($1)) x
+         ORDER BY x.id`,
+        [ids]
+      );
+    }
   }
 
   const visits: ChartVisit[] = visitsAll.map((v) => {
@@ -72,6 +82,7 @@ export async function loadChart(patientId: number, audience: "staff" | "patient"
       follow_up_date: rec?.follow_up_date ?? null,
       prescription: rx ? { rx_no: rx.rx_no, items: parseItems(rx.items), instructions: rx.instructions ?? "", dispensed: !!rx.dispensed_at } : null,
       labs: labRows.filter((l) => l.visit_id === v.id).map(({ visit_id: _v, ...l }) => ({ ...l, resulted_at: l.resulted_at ? isoTs(l.resulted_at) : null })),
+      nursing_notes: nurseRows.filter((n) => n.visit_id === v.id).map(({ visit_id: _n, ...n }) => ({ ...n, created_at: isoTs(n.created_at) })),
     };
   });
 

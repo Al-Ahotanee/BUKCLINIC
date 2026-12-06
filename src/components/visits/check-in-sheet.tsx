@@ -3,29 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, formatTime, todayISO } from "@/lib/api";
 import { ageOf, fullName, type Patient } from "@/lib/patients-types";
-import { PRIORITY_LABEL, TYPE_LABEL, type VisitPriority } from "@/lib/visits-types";
+import { PRIORITY_LABEL, TYPE_LABEL, type VisitPriority, type VisitType } from "@/lib/visits-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import type { TicketVisit } from "./queue-ticket";
 
 const SELECT_CLS = "h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Check a patient in: search the register, choose visit type / priority / doctor, issue a queue number. */
-export function CheckInSheet({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: (queueNo: number) => void }) {
+export function CheckInSheet({ open, onOpenChange, onDone, onTicket }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: (queueNo: number) => void; onTicket: (t: TicketVisit) => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        {open && <CheckInForm onOpenChange={onOpenChange} onDone={onDone} />}
+        {open && <CheckInForm onOpenChange={onOpenChange} onDone={onDone} onTicket={onTicket} />}
       </SheetContent>
     </Sheet>
   );
 }
 
-function CheckInForm({ onOpenChange, onDone }: { onOpenChange: (o: boolean) => void; onDone: (queueNo: number) => void }) {
+function CheckInForm({ onOpenChange, onDone, onTicket }: { onOpenChange: (o: boolean) => void; onDone: (queueNo: number) => void; onTicket: (t: TicketVisit) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Patient[] | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -53,7 +54,7 @@ function CheckInForm({ onOpenChange, onDone }: { onOpenChange: (o: boolean) => v
   async function submit() {
     if (!patient) return toast.error("Choose a patient first");
     setBusy(true);
-    const r = await api<{ queue_no: number }>("/api/visits", {
+    const r = await api<{ queue_no: number; id: number }>("/api/visits", {
       method: "POST",
       body: { patient_id: patient.id, type, priority: type === "emergency" ? "emergency" : priority, doctor_id: doctorId ? Number(doctorId) : null, complaint },
     });
@@ -61,6 +62,16 @@ function CheckInForm({ onOpenChange, onDone }: { onOpenChange: (o: boolean) => v
     if (!r.ok) return toast.error(r.error);
     toast.success(`Checked in — queue number ${r.data.queue_no}`);
     onDone(r.data.queue_no);
+    // Hand the fresh ticket to the parent so it can be printed from a proper dialog.
+    onTicket({
+      patient_name: fullName(patient),
+      patient_no: patient.patient_no,
+      visit_date: todayISO(),
+      arrived: formatTime(new Date().toISOString()),
+      queue_no: r.data.queue_no,
+      priority: (type === "emergency" ? "emergency" : priority) as VisitPriority,
+      type: type as VisitType,
+    });
     onOpenChange(false);
   }
 

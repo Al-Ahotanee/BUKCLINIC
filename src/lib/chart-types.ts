@@ -28,6 +28,13 @@ export type ChartLab = {
   resulted_at: string | null;
 };
 
+export type ChartNursingNote = {
+  note_type: "observation" | "procedure" | "medication_given" | "education" | "other" | string;
+  note: string;
+  created_by_name: string | null;
+  created_at: string;
+};
+
 export type ChartVisit = {
   id: number;
   visit_date: string;
@@ -45,6 +52,8 @@ export type ChartVisit = {
   follow_up_date: string | null;
   prescription: { rx_no: string; items: RxItem[]; instructions: string; dispensed: boolean } | null;
   labs: ChartLab[];
+  /** Only sent to clinical staff (nursing notes are never shown to patients). */
+  nursing_notes: ChartNursingNote[];
 };
 
 export type ChartImmunization = {

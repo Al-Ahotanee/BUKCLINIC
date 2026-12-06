@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, ClipboardCheck, Stethoscope, UserCheck, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardCheck, Printer, Stethoscope, UserCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatTime } from "@/lib/api";
 import type { Role } from "@/lib/roles";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { CheckInSheet } from "./check-in-sheet";
 import { TriageSheet } from "./triage-sheet";
 import { NursingSheet } from "./nursing-notes";
+import { QueueTicketDialog, type TicketVisit } from "./queue-ticket";
 import { InvoiceSheet, type InvoiceTarget } from "@/components/billing/invoice-sheet";
 
 export const PRIORITY_CLS = {
@@ -38,6 +39,7 @@ export function QueuePanel({ role }: { role: Role }) {
   const [triage, setTriage] = useState<Visit | null>(null);
   const [notesFor, setNotesFor] = useState<Visit | null>(null);
   const [billing, setBilling] = useState<InvoiceTarget>(null);
+  const [ticketOf, setTicketOf] = useState<TicketVisit | null>(null);
   const canBill = role === "records" || role === "admin";
 
   const load = useCallback(() => {
@@ -124,6 +126,7 @@ export function QueuePanel({ role }: { role: Role }) {
                     <StatusPill status={v.status} />
                   </div>
                   {canBill && v.status !== "cancelled" && <Button size="sm" variant="outline" onClick={() => setBilling({ visitId: v.id, patientName: v.patient_name })}>Bill</Button>}
+                  {canCheckIn && <Button size="sm" variant="ghost" onClick={() => setTicketOf(v)} aria-label={`Print ticket for ${v.patient_name}`}><Printer className="mr-1 h-3.5 w-3.5" /> Ticket</Button>}
                   {!closed && (
                     <div className="flex items-center gap-1.5">
                       {canTriage && <Button size="sm" variant="ghost" onClick={() => setNotesFor(v)}>Notes</Button>}
@@ -142,10 +145,11 @@ export function QueuePanel({ role }: { role: Role }) {
         </ul>
       )}
 
-      <CheckInSheet open={checkIn} onOpenChange={setCheckIn} onDone={load} />
+      <CheckInSheet open={checkIn} onOpenChange={setCheckIn} onDone={load} onTicket={setTicketOf} />
       <InvoiceSheet target={billing} isAdmin={role === "admin"} onOpenChange={(o) => !o && setBilling(null)} />
       <NursingSheet visit={notesFor} canAdd onOpenChange={(o) => !o && setNotesFor(null)} />
       <TriageSheet visit={triage} onOpenChange={(o) => !o && setTriage(null)} onDone={load} />
+      <QueueTicketDialog visit={ticketOf} open={!!ticketOf} onOpenChange={(o) => !o && setTicketOf(null)} />
     </div>
   );
 }

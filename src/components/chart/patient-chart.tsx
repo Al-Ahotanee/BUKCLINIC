@@ -17,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/dashboard/stat-card";
 import { DocumentDialog } from "@/components/consultation/clinic-documents";
 import { PrescriptionDialog } from "@/components/consultation/prescription-sheet";
+import { ChartSummaryDialog } from "./chart-summary";
+import { LabReportDialog } from "@/components/lab/lab-report";
 
 const TYPE_LABEL: Record<string, string> = { walk_in: "Walk-in", appointment: "Appointment", follow_up: "Follow-up", emergency: "Emergency" };
 const FLAG_CLS = { normal: "text-emerald-600 dark:text-emerald-400", high: "text-amber-600 dark:text-amber-400", low: "text-amber-600 dark:text-amber-400", critical: "font-bold text-destructive" } as const;
@@ -37,6 +39,8 @@ export function PatientChart({ mode, patientId }: { mode: "staff" | "patient"; p
   const [tick, setTick] = useState(0);
   const [doc, setDoc] = useState<{ kind: "certificate" | "referral"; id: number } | null>(null);
   const [rxVisit, setRxVisit] = useState<number | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [labVisit, setLabVisit] = useState<number | null>(null);
 
   const url = mode === "patient" ? "/api/patients/me/chart" : `/api/patients/${patientId}/chart`;
   useEffect(() => {
@@ -62,18 +66,23 @@ export function PatientChart({ mode, patientId }: { mode: "staff" | "patient"; p
         </div>
       )}
       <Tabs defaultValue="summary">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="summary">Summary</TabsTrigger>
-          <TabsTrigger value="visits">Visits ({data.visits.length})</TabsTrigger>
-          <TabsTrigger value="vitals">Vitals</TabsTrigger>
-          <TabsTrigger value="labs">Lab results</TabsTrigger>
-          <TabsTrigger value="meds">Medicines</TabsTrigger>
-          <TabsTrigger value="vaccines">Vaccines ({data.immunizations.length})</TabsTrigger>
-          <TabsTrigger value="docs">Documents ({data.documents.length})</TabsTrigger>
-        </TabsList>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
+            <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="visits">Visits ({data.visits.length})</TabsTrigger>
+            <TabsTrigger value="vitals">Vitals</TabsTrigger>
+            <TabsTrigger value="labs">Lab results</TabsTrigger>
+            <TabsTrigger value="meds">Medicines</TabsTrigger>
+            <TabsTrigger value="vaccines">Vaccines ({data.immunizations.length})</TabsTrigger>
+            <TabsTrigger value="docs">Documents ({data.documents.length})</TabsTrigger>
+          </TabsList>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setSummaryOpen(true)}>
+            <Printer className="mr-1.5 h-3.5 w-3.5" /> Print summary
+          </Button>
+        </div>
 
         <TabsContent value="summary" className="mt-4"><Summary data={data} /></TabsContent>
-        <TabsContent value="visits" className="mt-4"><Visits visits={data.visits} staff={mode === "staff"} onRx={setRxVisit} /></TabsContent>
+        <TabsContent value="visits" className="mt-4"><Visits visits={data.visits} staff={mode === "staff"} onRx={setRxVisit} onLabReport={setLabVisit} /></TabsContent>
         <TabsContent value="vitals" className="mt-4"><Vitals visits={data.visits} /></TabsContent>
         <TabsContent value="labs" className="mt-4"><Labs visits={data.visits} /></TabsContent>
         <TabsContent value="meds" className="mt-4"><Medicines visits={data.visits} onRx={setRxVisit} /></TabsContent>
@@ -96,6 +105,8 @@ export function PatientChart({ mode, patientId }: { mode: "staff" | "patient"; p
       </Tabs>
       <DocumentDialog target={doc} onOpenChange={(v) => !v && setDoc(null)} />
       <PrescriptionDialog appointmentId={null} visitId={rxVisit} open={rxVisit !== null} onOpenChange={(v) => !v && setRxVisit(null)} />
+      <ChartSummaryDialog data={data} open={summaryOpen} onOpenChange={setSummaryOpen} />
+      <LabReportDialog visitId={labVisit} onOpenChange={(v) => !v && setLabVisit(null)} />
     </div>
   );
 }
@@ -157,7 +168,7 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 }
 
 /* ------------------------------ Visits ------------------------------ */
-function Visits({ visits, staff, onRx }: { visits: ChartVisit[]; staff: boolean; onRx: (id: number) => void }) {
+function Visits({ visits, staff, onRx, onLabReport }: { visits: ChartVisit[]; staff: boolean; onRx: (id: number) => void; onLabReport: (id: number) => void }) {
   if (visits.length === 0) return <EmptyState icon={HeartPulse} title="No visits yet" desc="Clinic visits will appear here as a timeline." />;
   return (
     <Accordion type="multiple" className="space-y-2">
@@ -194,6 +205,7 @@ function Visits({ visits, staff, onRx }: { visits: ChartVisit[]; staff: boolean;
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Laboratory</p>
                   <ul className="mt-1 space-y-0.5">{v.labs.map((l) => <li key={l.id}>{l.test_name}: {l.status === "completed" ? <LabValue l={l} /> : <span className="text-muted-foreground capitalize">{l.status}</span>}</li>)}</ul>
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => onLabReport(v.id)}><Printer className="mr-1.5 h-3.5 w-3.5" /> Lab report</Button>
                 </div>
               )}
               {v.follow_up_date && <p className="font-medium text-primary">Follow-up: {formatDatePlain(v.follow_up_date)}</p>}
