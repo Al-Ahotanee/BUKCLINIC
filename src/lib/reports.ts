@@ -69,10 +69,42 @@ export async function buildReport(from: string, to: string): Promise<ReportData>
     [from, to]
   );
 
+  const wait_times = await waitTimes(from, to);
+
   return {
     from, to,
     totals: { visits: t.visits, patients: t.patients, completed: t.completed, emergencies: t.emergencies, new_registrations: reg.n, prescriptions_sent: rx.sent, prescriptions_dispensed: rx.dispensed, lab_tests: labTotal.n },
-    per_day, top_diagnoses, by_category, by_sex, by_type, doctor_workload, top_labs,
+    per_day, top_diagnoses, by_category, by_sex, by_type, doctor_workload, top_labs, wait_times,
+  };
+}
+
+/** Average waiting times in minutes: check-in -> triage, triage -> doctor, check-in -> completion. */
+async function waitTimes(from: string, to: string): Promise<ReportData["wait_times"]> {
+  const [tri] = await query<{ avg: number | null; n: number }>(
+    `SELECT AVG(EXTRACT(EPOCH FROM (t.recorded_at - v.created_at)) / 60)::float AS avg, COUNT(*)::int AS n
+     FROM visits v JOIN triage t ON t.visit_id = v.id
+     WHERE ${VALID} AND t.recorded_at >= v.created_at`,
+    [from, to]
+  );
+  const [doc] = await query<{ avg: number | null; n: number }>(
+    `SELECT AVG(EXTRACT(EPOCH FROM (c.created_at - COALESCE(t.recorded_at, v.created_at))) / 60)::float AS avg, COUNT(*)::int AS n
+     FROM visits v JOIN consultation_records c ON c.visit_id = v.id LEFT JOIN triage t ON t.visit_id = v.id
+     WHERE ${VALID} AND c.created_at >= COALESCE(t.recorded_at, v.created_at)`,
+    [from, to]
+  );
+  const [tot] = await query<{ avg: number | null; n: number }>(
+    `SELECT AVG(EXTRACT(EPOCH FROM (v.closed_at - v.created_at)) / 60)::float AS avg, COUNT(*)::int AS n
+     FROM visits v
+     WHERE v.visit_date BETWEEN $1 AND $2 AND v.status <> 'cancelled' AND v.closed_at IS NOT NULL AND v.closed_at >= v.created_at`,
+    [from, to]
+  );
+  return {
+    triage_min: tri.avg != null ? Math.round(tri.avg * 10) / 10 : null,
+    triage_n: tri.n,
+    doctor_min: doc.avg != null ? Math.round(doc.avg * 10) / 10 : null,
+    doctor_n: doc.n,
+    total_min: tot.avg != null ? Math.round(tot.avg * 10) / 10 : null,
+    total_n: tot.n,
   };
 }
 

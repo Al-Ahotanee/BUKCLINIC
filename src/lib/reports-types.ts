@@ -13,6 +13,8 @@ export type ReportData = {
   by_type: Count[];
   doctor_workload: Array<{ doctor: string; visits: number; completed: number }>;
   top_labs: Count[];
+  /** Average waiting times in minutes (null when there is no data). */
+  wait_times: { triage_min: number | null; triage_n: number; doctor_min: number | null; doctor_n: number; total_min: number | null; total_n: number };
 };
 
 export type AuditRow = {

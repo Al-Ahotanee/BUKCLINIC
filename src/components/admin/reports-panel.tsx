@@ -148,6 +148,16 @@ export function ReportsPanel() {
             <Breakdown title="Visit type" items={data.by_type} />
           </div>
           <Card>
+            <CardHeader><CardTitle className="text-base">Average waiting times</CardTitle><CardDescription>Check-in to triage, triage to doctor, and check-in to completion.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <WaitStat label="Check-in → Triage" value={data.wait_times.triage_min} n={data.wait_times.triage_n} />
+                <WaitStat label="Triage → Doctor" value={data.wait_times.doctor_min} n={data.wait_times.doctor_n} />
+                <WaitStat label="Check-in → Completed" value={data.wait_times.total_min} n={data.wait_times.total_n} />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
             <CardHeader><CardTitle className="text-base">Most requested lab tests</CardTitle></CardHeader>
             <CardContent>{data.top_labs.length === 0 ? <EmptyState icon={FlaskConical} title="No lab requests" /> : <Bars items={data.top_labs} />}</CardContent>
           </Card>
@@ -207,6 +217,16 @@ export function ReportsPanel() {
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+function WaitStat({ label, value, n }: { label: string; value: number | null; n: number }) {
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="text-2xl font-bold tabular-nums">{value != null ? `${value} min` : "—"}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{n} visit{n === 1 ? "" : "s"} measured</p>
     </div>
   );
 }

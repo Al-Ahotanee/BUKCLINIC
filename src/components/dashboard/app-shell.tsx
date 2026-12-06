@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   CalendarPlus,
   CalendarDays,
   LayoutDashboard,
@@ -35,6 +36,7 @@ import { DoctorDash, DOCTOR_SECTIONS, type DoctorSection } from "./doctor-dash";
 import { AdminDash, ADMIN_SECTIONS, type AdminSection } from "./admin-dash";
 import { StaffDash, STAFF_SECTIONS, type StaffSection } from "./staff-dash";
 import { PORTAL_LABEL, type Role } from "@/lib/roles";
+import { NotificationsBell } from "./notifications-bell";
 
 type AnySection = StudentSection | DoctorSection | AdminSection | StaffSection;
 
@@ -155,6 +157,7 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
 
           <div className="ml-auto flex items-center gap-1.5">
             <ThemeToggle />
+            <NotificationsBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2.5 rounded-full border px-2 py-1.5 transition-colors hover:bg-accent" aria-label="Account menu">

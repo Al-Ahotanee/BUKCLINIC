@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { query } from "@/lib/db";
 import { createSession, json, fail } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -49,7 +50,12 @@ export async function POST(req: Request) {
     return fail("This account has been deactivated", 403);
   }
 
+  // Remember the PREVIOUS login for the notifications feed ("since your last login").
+  const [prev] = await query<{ last_login_at: string | null }>("SELECT last_login_at::text AS last_login_at FROM users WHERE id = $1", [u.id]);
   await query("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW() WHERE id = $1", [u.id]);
+  const since = prev?.last_login_at ? prev.last_login_at.replace(" ", "T").replace(/\+00$/, "+00:00") : new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const store = await cookies();
+  store.set("notif_since", since, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
   await audit(u, "login", "user", u.id);
   await createSession(u);
   return json({ ok: true, role: u.role });
