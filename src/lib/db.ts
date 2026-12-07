@@ -29,10 +29,11 @@ async function initEmbeddedPostgres(): Promise<SqlClient> {
   const { mkdir } = await import("node:fs/promises");
   await mkdir("./db", { recursive: true });
   const pg = new PGlite("./db/pglite-data");
-  const { seedDemoData, seedDemoStock } = await import("./demo-seed");
+  const { seedDemoData, seedDemoStock, seedDemoVisits } = await import("./demo-seed");
   await runMigrations(async (text, params = []) => (await pg.query(text, params as never[])).rows as Record<string, unknown>[]);
   await seedDemoData(pg);
   await seedDemoStock(pg);
+  await seedDemoVisits(pg);
   return {
     async query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
       const res = await pg.query(text, params as never[]);

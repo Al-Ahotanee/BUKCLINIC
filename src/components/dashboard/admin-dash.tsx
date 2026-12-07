@@ -2,13 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Receipt, Package, Settings2, ClipboardCheck,
-  Activity,
   BarChart3,
   CalendarDays,
   CalendarX2,
-  CheckCircle2,
   Clock,
-  Hourglass,
   Loader2,
   Plus,
   ScrollText,
@@ -23,19 +20,11 @@ import { Receipt, Package, Settings2, ClipboardCheck,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as RTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { api, DAY_SHORT, formatDate, formatTime, initials, relativeDay, todayISO, type Appointment } from "@/lib/api";
+import { CHART_COLORS, FormalBarChart, FormalDonut } from "@/components/ui/charts";
+import { DataTable } from "@/components/ui/data-table";
+import { faCalendarXmark, faChartLine, faCircleCheck, faHourglassHalf, faStethoscope, faUserGroup } from "@fortawesome/free-solid-svg-icons";
+import { faIco } from "@/lib/fa";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -217,13 +206,13 @@ function AdminOverview({ adminName }: { adminName: string }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard icon={Users} label="Registered students" value={s.students} />
-        <StatCard icon={Stethoscope} label="Active doctors" value={s.doctors} tone="primary" />
-        <StatCard icon={Hourglass} label="Booked (upcoming)" value={s.booked} tone="amber" />
-        <StatCard icon={CheckCircle2} label="Completed visits" value={s.completed} tone="primary" />
-        <StatCard icon={CalendarX2} label="Cancelled" value={s.cancelled} tone="red" />
+        <StatCard icon={faIco(faUserGroup)} label="Registered students" value={s.students} />
+        <StatCard icon={faIco(faStethoscope)} label="Active doctors" value={s.doctors} tone="primary" />
+        <StatCard icon={faIco(faHourglassHalf)} label="Booked (upcoming)" value={s.booked} tone="amber" />
+        <StatCard icon={faIco(faCircleCheck)} label="Completed visits" value={s.completed} tone="primary" />
+        <StatCard icon={faIco(faCalendarXmark)} label="Cancelled" value={s.cancelled} tone="red" />
         <StatCard
-          icon={Activity}
+          icon={faIco(faChartLine)}
           label="Completion rate"
           value={`${s.completed + s.cancelled === 0 ? "—" : Math.round((s.completed / (s.completed + s.cancelled)) * 100)}%`}
           tone="neutral"
@@ -237,17 +226,16 @@ function AdminOverview({ adminName }: { adminName: string }) {
             <CardDescription>Appointments scheduled in the last 7 days, by day and status.</CardDescription>
           </CardHeader>
           <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={weekly} barSize={18}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="oklch(0.596 0.125 213 / 18%)" />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={12} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} />
-                <RTooltip cursor={{ fill: "oklch(0.596 0.125 213 / 10%)" }} contentStyle={{ borderRadius: 12, border: "1px solid oklch(0.898 0.018 213)", fontSize: 13 }} />
-                <Bar dataKey="booked" name="Booked" fill="#D97706" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="completed" name="Completed" fill="#0E8FAE" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="cancelled" name="Cancelled" fill="#DC2626" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <FormalBarChart
+              data={weekly as unknown as Array<Record<string, unknown>>}
+              xKey="day"
+              height={240}
+              series={[
+                { key: "booked", name: "Booked", color: CHART_COLORS.amber },
+                { key: "completed", name: "Completed", color: CHART_COLORS.primary },
+                { key: "cancelled", name: "Cancelled", color: CHART_COLORS.red },
+              ]}
+            />
           </CardContent>
         </Card>
 
@@ -256,29 +244,12 @@ function AdminOverview({ adminName }: { adminName: string }) {
             <CardTitle className="text-base">Status distribution</CardTitle>
             <CardDescription>All appointments by status.</CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent>
             {statusPie.length === 0 ? (
               <EmptyState icon={CalendarDays} title="No appointments yet" />
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={statusPie} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3} strokeWidth={2}>
-                    {statusPie.map((d) => (
-                      <Cell key={d.name} fill={d.fill} />
-                    ))}
-                  </Pie>
-                  <RTooltip contentStyle={{ borderRadius: 12, border: "1px solid oklch(0.898 0.018 213)", fontSize: 13 }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <FormalDonut data={statusPie.map((d) => ({ name: d.name, value: d.value, color: d.fill }))} height={180} />
             )}
-            <div className="mt-2 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
-              {statusPie.map((d) => (
-                <span key={d.name} className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.fill }} />
-                  {d.name} · {d.value}
-                </span>
-              ))}
-            </div>
           </CardContent>
         </Card>
       </div>
@@ -358,13 +329,11 @@ function UsersPanel() {
 
   const filtered = useMemo(() => {
     if (!users) return null;
-    const q = query.trim().toLowerCase();
     return users.filter((u) => {
       if (role !== "all" && u.role !== role) return false;
-      if (!q) return true;
-      return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.matric_no ?? "").toLowerCase().includes(q);
+      return true;
     });
-  }, [users, query, role]);
+  }, [users, role]);
 
   if (users === null) {
     return (
@@ -378,104 +347,120 @@ function UsersPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-xs flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, matric…" className="h-10 pl-9" aria-label="Search users" />
-        </div>
-        <Select value={role} onValueChange={setRole}>
-          <SelectTrigger className="h-10 w-[140px]" aria-label="Filter by role">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
-            {(["patient", "doctor", "nurse", "records", "lab", "pharmacist", "admin"] as const).map((r) => (
-              <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button className="ml-auto" onClick={() => setShowForm(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Add staff
-        </Button>
-      </div>
-
-      {filtered!.length === 0 ? (
-        <EmptyState icon={Users} title="No users found" desc="Try a different search or role filter." />
-      ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="scroll-slim overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[34%]">Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead className="hidden md:table-cell">Detail</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right pr-4">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered!.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-primary/10 text-[11px] font-bold text-primary">{initials(u.name)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{u.name}</p>
-                          <p className="truncate text-xs text-muted-foreground">{u.email}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className={cn("rounded-full capitalize font-semibold", u.role === "doctor" ? "bg-primary/10 text-primary" : u.role === "admin" ? "bg-muted text-foreground" : "bg-secondary text-secondary-foreground")}>
-                        {u.role}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      <div>{u.matric_no || u.specialization || "—"}</div>
-                      <div className="text-xs">Last login: {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never"}</div>
-                    </TableCell>
-                    <TableCell>
-                      {u.active ? (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                          <UserRoundCheck className="h-4 w-4" /> Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive">
-                          <UserRoundX className="h-4 w-4" /> Deactivated
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right pr-4">
-                      {u.locked && (
-                        <Button variant="outline" size="sm" className="mr-2" onClick={() => userAction(u, { action: "unlock" }, "Account unlocked")}>
-                          Unlock
-                        </Button>
-                      )}
-                      {u.role !== "admin" && (
-                        <Button variant="outline" size="sm" className="mr-2" onClick={() => setToReset(u)}>
-                          Reset password
-                        </Button>
-                      )}
-                      {u.role !== "admin" && (
-                        <Button
-                          variant={u.active ? "destructiveOutline" : "outline"}
-                          size="sm"
-                          onClick={() => setToToggle(u)}
-                        >
-                          {u.active ? "Deactivate" : "Activate"}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
+      <DataTable<AdminUser>
+        label="User accounts"
+        columns={[
+          {
+            key: "name",
+            header: "Name",
+            width: "30%",
+            sortValue: (u) => u.name.toLowerCase(),
+            render: (u) => (
+              <div className="flex items-center gap-3">
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="bg-primary/10 text-[11px] font-bold text-primary">{initials(u.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{u.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: "role",
+            header: "Role",
+            sortValue: (u) => u.role,
+            render: (u) => (
+              <Badge variant="secondary" className={cn("rounded-full capitalize font-semibold", u.role === "doctor" ? "bg-primary/10 text-primary" : u.role === "admin" ? "bg-muted text-foreground" : "bg-secondary text-secondary-foreground")}>
+                {u.role}
+              </Badge>
+            ),
+          },
+          {
+            key: "detail",
+            header: "Detail",
+            sortValue: (u) => u.matric_no || u.specialization || "",
+            render: (u) => (
+              <div className="text-sm text-muted-foreground">
+                <div className="truncate">{u.matric_no || u.specialization || "—"}</div>
+                <div className="text-xs">Last login: {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never"}</div>
+              </div>
+            ),
+          },
+          {
+            key: "status",
+            header: "Status",
+            sortValue: (u) => (u.active ? 1 : 0),
+            render: (u) =>
+              u.active ? (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                  <UserRoundCheck className="h-4 w-4" /> Active
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive">
+                  <UserRoundX className="h-4 w-4" /> Deactivated
+                </span>
+              ),
+          },
+          {
+            key: "actions",
+            header: "Actions",
+            align: "right",
+            nowrap: true,
+            render: (u) => (
+              <span className="inline-flex items-center gap-2">
+                {u.locked && (
+                  <Button variant="outline" size="sm" onClick={() => userAction(u, { action: "unlock" }, "Account unlocked")}>
+                    Unlock
+                  </Button>
+                )}
+                {u.role !== "admin" && (
+                  <Button variant="outline" size="sm" onClick={() => setToReset(u)}>
+                    Reset password
+                  </Button>
+                )}
+                {u.role !== "admin" && (
+                  <Button
+                    variant={u.active ? "destructiveOutline" : "outline"}
+                    size="sm"
+                    onClick={() => setToToggle(u)}
+                  >
+                    {u.active ? "Deactivate" : "Activate"}
+                  </Button>
+                )}
+              </span>
+            ),
+          },
+        ]}
+        rows={filtered}
+        getRowKey={(u) => u.id}
+        loading={users === null}
+        defaultPageSize={10}
+        minWidth="880px"
+        search={{ value: query, onChange: setQuery, placeholder: "Search name, email, matric…", label: "Search users" }}
+        clientFilter={(u, q) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.matric_no ?? "").toLowerCase().includes(q)}
+        emptyTitle="No users found"
+        emptyDesc="Try a different search or role filter."
+        toolbar={
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Select value={role} onValueChange={setRole}>
+              <SelectTrigger className="h-10 w-[140px]" aria-label="Filter by role">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All roles</SelectItem>
+                {(["patient", "doctor", "nurse", "records", "lab", "pharmacist", "admin"] as const).map((r) => (
+                  <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                 ))}
-              </TableBody>
-            </Table>
+              </SelectContent>
+            </Select>
+            <Button className="ml-auto" onClick={() => setShowForm(true)}>
+              <Plus className="mr-1.5 h-4 w-4" /> Add staff
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      />
 
       {/* Add staff dialog */}
       <AlertDialog open={showForm} onOpenChange={(v) => !v && setShowForm(false)}>

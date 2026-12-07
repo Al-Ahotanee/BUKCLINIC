@@ -192,3 +192,153 @@ export async function seedDemoStock(pg: PGlite) {
   await pg.query("UPDATE stock_movements SET qty = 8 WHERE drug_id = (SELECT id FROM drugs WHERE name = 'Ceftriaxone 1 g injection')");
   await pg.query("UPDATE stock_movements SET expiry_date = $1::date, batch_no = 'OPEN-EXP' WHERE drug_id = (SELECT id FROM drugs WHERE name = 'Cotrimoxazole 480 mg tablet')", [plus(45)]);
 }
+
+/**
+ * A realistic 10-day clinic history (only when the visits table is empty) so the
+ * admin reports, dashboards, lab worklist and pharmacy queue all have real data
+ * to chart and list in the preview. Production starts empty.
+ */
+export async function seedDemoVisits(pg: PGlite) {
+  const has = await pg.query("SELECT 1 FROM visits LIMIT 1");
+  if (has.rows.length) return;
+
+  const patients = (await pg.query<{ id: number }>("SELECT id FROM patients ORDER BY id LIMIT 3")).rows.map((r) => r.id);
+  if (patients.length < 3) return;
+  const ids = async (role: string) => (await pg.query<{ id: number }>("SELECT id FROM users WHERE role = $1 ORDER BY id", [role])).rows.map((r) => r.id);
+  const docs = await ids("doctor");
+  const nurses = await ids("nurse");
+  const labs = await ids("lab");
+  const pharms = await ids("pharmacist");
+  const records = await ids("records");
+  const doc = docs[0] ?? null, doc2 = docs[1] ?? doc, doc3 = docs[2] ?? doc;
+  const nurse = nurses[0] ?? null, labTech = labs[0] ?? null, pharm = pharms[0] ?? null, rec = records[0] ?? null;
+  const [p1, p2, p3] = patients;
+
+  const ts = (daysAgo: number, hm: string) => `${pastDate(daysAgo)} ${hm}:00+01`;
+
+  type V = { id: number };
+  async function visit(p: number, daysAgo: number, inAt: string, opts: { type?: string; priority?: string; status?: string; complaint?: string; doctor?: number | null; closedAt?: string; queue?: number | null; triage?: string } & Record<string, unknown>) {
+    const r = await pg.query<V>(
+      `INSERT INTO visits (patient_id, doctor_id, visit_date, queue_no, type, priority, status, complaint, created_by, created_at, closed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [p, opts.doctor ?? null, pastDate(daysAgo), opts.queue ?? null, opts.type ?? "walk_in", opts.priority ?? "routine", opts.status ?? "completed", opts.complaint ?? null, rec, ts(daysAgo, inAt), opts.closedAt ? ts(daysAgo, opts.closedAt) : null]
+    );
+    const id = r.rows[0].id;
+    if (opts.triage) {
+      await pg.query(
+        `INSERT INTO triage (visit_id, bp_systolic, bp_diastolic, temperature, pulse, resp_rate, spo2, pain_score, notes, recorded_by, recorded_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [id, 118, 76, 36.8, 78, 18, 98, 2, "Looks well, no distress.", nurse, ts(daysAgo, opts.triage)]
+      );
+    }
+    return id;
+  }
+  async function dx(visitId: number, p: number, code: string | null, description: string, daysAgo: number) {
+    await pg.query(
+      "INSERT INTO diagnoses (visit_id, patient_id, icd10_code, description, dx_type, created_by, created_at) VALUES ($1,$2,$3,$4,'primary',$5,$6)",
+      [visitId, p, code, description, doc, ts(daysAgo, "10:20")]
+    );
+  }
+  async function consult(visitId: number, p: number, daysAgo: number, complaint: string, exam: string, diagnosis: string, plan: string) {
+    await pg.query(
+      `INSERT INTO consultation_records (visit_id, patient_id, doctor_id, chief_complaint, history, examination, diagnosis, treatment_plan, advice, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
+      [visitId, p, doc, complaint, "No significant past medical history.", exam, diagnosis, plan, "Rest, fluids and review if symptoms persist.", ts(daysAgo, "10:30")]
+    );
+  }
+
+  // --- Completed history over the last 10 days ---------------------------------
+  const v1 = await visit(p1, 9, "09:02", { complaint: "Persistent cough and chest discomfort", triage: "09:10", closedAt: "09:48" });
+  await dx(v1, p1, "J00", "Acute nasopharyngitis (common cold)", 9);
+  await consult(v1, p1, 9, "Persistent cough for 5 days", "Chest clear, throat slightly red.", "Acute upper respiratory infection", "Paracetamol as needed, rest and fluids.");
+
+  const v2 = await visit(p2, 8, "10:14", { doctor: doc2, triage: "10:26", closedAt: "11:05" });
+  await dx(v2, p2, "B54", "Unspecified malaria", 8);
+  await consult(v2, p2, 8, "Fever, chills and body ache", "Temperature 38.2 °C, otherwise well.", "Uncomplicated malaria", "Artemether/lumefantrine course, fluids.");
+  await pg.query(
+    `INSERT INTO lab_requests (visit_id, patient_id, test_name, category, priority, status, clinical_note, requested_by, requested_at, result_value, unit, reference_range, flag, result_text, resulted_by, resulted_at)
+     VALUES ($1,$2,'Malaria parasite (MP) test','lab','routine','completed','Fever with chills',$3,$4,'Positive','—','Negative','critical','P. falciparum seen on blood film',$5,$6)`,
+    [v2, p2, doc, ts(8, "10:40"), labTech, ts(8, "11:50")]
+  );
+
+  const v3 = await visit(p3, 7, "09:00", { type: "appointment", doctor: doc3, triage: "09:08", closedAt: "09:35" });
+  await dx(v3, p3, "J03.9", "Acute tonsillitis, unspecified", 7);
+
+  const v4 = await visit(p1, 6, "11:31", { type: "follow_up", triage: "11:39", closedAt: "12:10" });
+  await dx(v4, p1, "B54", "Unspecified malaria", 6);
+  await consult(v4, p1, 6, "Follow-up after malaria treatment", "Afebrile, eating well.", "Malaria, recovered", "Complete remaining medication.");
+
+  const v5 = await visit(p2, 5, "13:07", { priority: "emergency", triage: "13:12", closedAt: "13:44" });
+  await dx(v5, p2, "A09", "Infectious gastroenteritis and colitis", 5);
+  await consult(v5, p2, 5, "Severe diarrhoea and vomiting since morning", "Mild dehydration, abdomen soft.", "Acute gastroenteritis", "ORS, zinc and antiemetic; review in 48 h if not settling.");
+
+  const v6 = await visit(p3, 4, "09:47", { doctor: doc2, triage: "09:55", closedAt: "10:26" });
+  await dx(v6, p3, "F41.9", "Anxiety disorder, unspecified", 4);
+
+  const v7 = await visit(p1, 3, "08:52", { type: "appointment", triage: "09:00", closedAt: "09:38" });
+  await dx(v7, p1, "G43.9", "Migraine, unspecified", 3);
+  await consult(v7, p1, 3, "Recurring headaches", "No neurological signs.", "Migraine without aura", "Analgesia, hydration, sleep hygiene.");
+  await pg.query(
+    `INSERT INTO lab_requests (visit_id, patient_id, test_name, category, priority, status, requested_by, requested_at, result_value, unit, reference_range, flag, result_text, resulted_by, resulted_at)
+     VALUES ($1,$2,'Full blood count (FBC)','lab','routine','completed',$3,$4,'11.2','g/dL','12 – 16','low','Mild anaemia; consider iron studies',$5,$6)`,
+    [v7, p1, doc, ts(3, "09:20"), labTech, ts(3, "11:05")]
+  );
+
+  const v8 = await visit(p2, 2, "10:20", { triage: "10:29", closedAt: "11:02" });
+  await dx(v8, p2, "D50.9", "Iron deficiency anaemia, unspecified", 2);
+
+  const v9 = await visit(p3, 1, "09:16", { doctor: doc3, triage: "09:24", closedAt: "10:01" });
+  await dx(v9, p3, "J02.9", "Acute pharyngitis, unspecified", 1);
+
+  // Prescriptions: one dispensed (history) and one waiting (today)
+  const yy = new Date().getUTCFullYear().toString().slice(2);
+  const mm = String(new Date().getUTCMonth() + 1).padStart(2, "0");
+  const [rx1] = (await pg.query<V>("INSERT INTO prescriptions (visit_id, rx_no, items, instructions, sent_at) VALUES ($1,$2,$3,$4,$5) RETURNING id", [
+    v8, `RX-${yy}${mm}-00001`,
+    JSON.stringify([{ drug: "Ferrous sulfate 200 mg tablet", dosage: "1 tablet", frequency: "Twice daily", duration: "30 days" }]),
+    "Take with vitamin C; avoid tea within an hour of the dose.", ts(2, "10:45"),
+  ])).rows;
+  await pg.query("UPDATE prescriptions SET dispensed_at = $1, dispensed_by = $2, dispense_note = $3 WHERE id = $4", [ts(2, "11:20"), pharm, "Counselled on iron intake.", rx1.id]);
+  await pg.query(
+    "INSERT INTO prescriptions (visit_id, rx_no, items, instructions, sent_at) VALUES ($1,$2,$3,$4,$5)",
+    [
+      v7, `RX-${yy}${mm}-00002`,
+      JSON.stringify([{ drug: "Paracetamol 500 mg tablet", dosage: "1–2 tablets", frequency: "Every 8 hours", duration: "5 days" }, { drug: "Ibuprofen 400 mg tablet", dosage: "1 tablet", frequency: "Twice daily", duration: "3 days" }]),
+      "Take ibuprofen after food.", ts(1, "09:45"),
+    ]
+  );
+
+  // Invoices: one fully paid, one part-paid (with payments across methods)
+  const docNo = (prefix: string, id: number) => `${prefix}-${yy}${mm}-${String(id).padStart(5, "0")}`;
+  for (const [v, p, items, payments] of [
+    [v2, p2, [["Consultation", 1000, "consultation"], ["Malaria parasite (MP) test", 700, "lab"]], [[1700, "pos", "POS-88412", 8]]] as const,
+    [v5, p2, [["Emergency consultation", 2000, "consultation"]], [[1000, "cash", null, 5], [1000, "transfer", "TRF-2026-771", 4]]] as const,
+    [v8, p2, [["Consultation", 1000, "consultation"], ["Full blood count (FBC)", 2500, "lab"]], [[1000, "cash", null, 2]]] as const,
+  ] as Array<[number, number, Array<[string, number, string]>, Array<[number, string, string | null, number]>]>) {
+    const inv = (await pg.query<V>("INSERT INTO invoices (visit_id, patient_id, status, created_by, created_at) VALUES ($1,$2,'open',$3,$4) RETURNING id", [v, p, rec, ts(payments[0][3], "11:30")])).rows[0];
+    await pg.query("UPDATE invoices SET invoice_no = $1 WHERE id = $2", [docNo("INV", inv.id), inv.id]);
+    for (const [name, price, source] of items) {
+      await pg.query("INSERT INTO invoice_items (invoice_id, description, qty, unit_price, source) VALUES ($1,$2,1,$3,$4)", [inv.id, name, price, source]);
+    }
+    for (const [amount, method, reference, daysAgo] of payments) {
+      const pay = (await pg.query<V>("INSERT INTO payments (invoice_id, amount, method, reference, received_by, created_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [inv.id, amount, method, reference, rec, ts(daysAgo, "12:05")])).rows[0];
+      await pg.query("UPDATE payments SET receipt_no = $1 WHERE id = $2", [docNo("RCT", pay.id), pay.id]);
+    }
+    await pg.query("UPDATE invoices SET status = 'paid' WHERE id = $1 AND (SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = $1) >= (SELECT COALESCE(SUM(qty * unit_price),0) FROM invoice_items WHERE invoice_id = $1)", [inv.id]);
+    await pg.query("UPDATE invoices SET status = 'partial' WHERE id = $1 AND status = 'open' AND (SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id = $1) > 0", [inv.id]);
+  }
+
+  // --- Today: a live queue, a pending lab request and a prescription to dispense
+  const t1 = await visit(p2, 0, "09:05", { status: "waiting_doctor", queue: 1, complaint: "Fever and headache since yesterday", triage: "09:13" });
+  void t1;
+  const t2 = await visit(p1, 0, "09:40", { status: "awaiting_pharmacy", queue: 2, complaint: "Headache follow-up" });
+  await pg.query(
+    "INSERT INTO lab_requests (visit_id, patient_id, test_name, category, priority, status, clinical_note, requested_by, requested_at) VALUES ($1,$2,'Malaria parasite (MP) test','lab','urgent','requested','Fever 38.4 °C, headache',$3,$4)",
+    [t2, p1, doc, ts(0, "10:05")]
+  );
+  await pg.query(
+    "INSERT INTO prescriptions (visit_id, rx_no, items, instructions, sent_at) VALUES ($1,$2,$3,$4,$5)",
+    [t2, `RX-${yy}${mm}-00003`, JSON.stringify([{ drug: "Paracetamol 500 mg tablet", dosage: "1 tablet", frequency: "Every 8 hours", duration: "3 days" }]), "Plenty of fluids.", ts(0, "10:15")]
+  );
+  await visit(p3, 0, "10:12", { status: "registered", queue: 3, complaint: "Sore throat" });
+}

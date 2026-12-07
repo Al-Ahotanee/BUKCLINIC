@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, BanknoteArrowUp, ClipboardList, CreditCard, Download, FlaskConical, Landmark, Loader2, Pill, Receipt, Siren, UserPlus, Users, Wallet } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
+import { Download, Loader2 } from "lucide-react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faChartColumn, faChartPie, faClock, faCoins, faCreditCard, faFileInvoiceDollar, faFlaskVial, faHospitalUser, faLandmark, faNotesMedical, faPills, faStethoscope, faUsersGear, faWallet, faWheelchair, faSackDollar } from "@fortawesome/free-solid-svg-icons";
 import { api, addDaysISO, formatDatePlain, todayISO } from "@/lib/api";
 import type { Count, ReportData, RevenueData } from "@/lib/reports-types";
 import { naira } from "@/lib/billing-types";
 import { CATEGORY_LABEL, type PatientCategory } from "@/lib/patients-types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, StatCard } from "@/components/dashboard/stat-card";
+import { ChartCard, CHART_COLORS, FormalBarChart, FormalDonut } from "@/components/ui/charts";
+import { faIco } from "@/lib/fa";
 
 const PRESETS = [
   { label: "Last 7 days", days: 7 },
@@ -86,81 +90,71 @@ export function ReportsPanel() {
         <>
           <p className="text-sm text-muted-foreground">{formatDatePlain(data.from)} – {formatDatePlain(data.to)}</p>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard icon={ClipboardList} label="Clinic visits" value={data.totals.visits} />
-            <StatCard icon={Users} label="Different patients" value={data.totals.patients} tone="neutral" />
-            <StatCard icon={UserPlus} label="New registrations" value={data.totals.new_registrations} tone="neutral" />
-            <StatCard icon={Siren} label="Emergencies" value={data.totals.emergencies} tone="red" />
-            <StatCard icon={Activity} label="Completed visits" value={data.totals.completed} />
-            <StatCard icon={FlaskConical} label="Lab tests requested" value={data.totals.lab_tests} tone="neutral" />
-            <StatCard icon={Pill} label="Prescriptions sent" value={data.totals.prescriptions_sent} tone="neutral" />
-            <StatCard icon={Pill} label="Prescriptions dispensed" value={data.totals.prescriptions_dispensed} />
+            <StatCard icon={faIco(faNotesMedical)} label="Clinic visits" value={data.totals.visits} />
+            <StatCard icon={faIco(faHospitalUser)} label="Different patients" value={data.totals.patients} tone="neutral" />
+            <StatCard icon={faIco(faUsersGear)} label="New registrations" value={data.totals.new_registrations} tone="neutral" />
+            <StatCard icon={faIco(faWheelchair)} label="Emergencies" value={data.totals.emergencies} tone="red" />
+            <StatCard icon={faIco(faStethoscope)} label="Completed visits" value={data.totals.completed} />
+            <StatCard icon={faIco(faFlaskVial)} label="Lab tests requested" value={data.totals.lab_tests} tone="neutral" />
+            <StatCard icon={faIco(faPills)} label="Prescriptions sent" value={data.totals.prescriptions_sent} tone="neutral" />
+            <StatCard icon={faIco(faPills)} label="Prescriptions dispensed" value={data.totals.prescriptions_dispensed} />
           </div>
 
-          <Card>
-            <CardHeader className="flex-row items-start justify-between gap-2">
-              <div><CardTitle className="text-base">Visits per day</CardTitle><CardDescription>Excludes cancelled visits.</CardDescription></div>
-              <Button asChild variant="ghost" size="sm"><a href={csv("per_day")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>
-            </CardHeader>
-            <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.per_day}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="oklch(0.596 0.125 213 / 18%)" />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} tickFormatter={(d: string) => d.slice(5)} minTickGap={16} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} width={28} />
-                  <RTooltip cursor={{ fill: "oklch(0.596 0.125 213 / 10%)" }} contentStyle={{ borderRadius: 12, fontSize: 12 }} />
-                  <Bar dataKey="visits" name="Visits" fill="#0E8FAE" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+          <ChartCard
+            title="Visits per day"
+            description="Excludes cancelled visits."
+            icon={faChartColumn}
+            action={<Button asChild variant="ghost" size="sm"><a href={csv("per_day")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>}
+          >
+            <FormalBarChart
+              data={data.per_day as unknown as Array<Record<string, unknown>>}
+              xKey="date"
+              series={[{ key: "visits", name: "Visits", color: CHART_COLORS.primary }]}
+              xTick={(d: string) => d.slice(5)}
+            />
+          </ChartCard>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="flex-row items-start justify-between gap-2">
-                <div><CardTitle className="text-base">Top diagnoses</CardTitle><CardDescription>Most frequent in this period.</CardDescription></div>
-                <Button asChild variant="ghost" size="sm"><a href={csv("diagnoses")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>
-              </CardHeader>
-              <CardContent>
-                {data.top_diagnoses.length === 0 ? <EmptyState icon={ClipboardList} title="No diagnoses recorded" /> : (
-                  <Bars items={data.top_diagnoses.map((d) => ({ label: d.code ? `${d.description} (${d.code})` : d.description, n: d.n }))} />
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex-row items-start justify-between gap-2">
-                <div><CardTitle className="text-base">Doctor workload</CardTitle><CardDescription>Visits assigned to each doctor.</CardDescription></div>
-                <Button asChild variant="ghost" size="sm"><a href={csv("workload")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>
-              </CardHeader>
-              <CardContent>
-                {data.doctor_workload.length === 0 ? <EmptyState icon={Users} title="No consultations yet" /> : (
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="pb-2">Doctor</th><th className="pb-2 text-right">Visits</th><th className="pb-2 text-right">Completed</th></tr></thead>
-                    <tbody>{data.doctor_workload.map((d) => <tr key={d.doctor} className="border-t"><td className="py-2">{d.doctor}</td><td className="py-2 text-right font-semibold">{d.visits}</td><td className="py-2 text-right">{d.completed}</td></tr>)}</tbody>
-                  </table>
-                )}
-              </CardContent>
-            </Card>
+            <ChartCard
+              title="Top diagnoses"
+              description="Most frequent in this period."
+              icon={faNotesMedical}
+              action={<Button asChild variant="ghost" size="sm"><a href={csv("diagnoses")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>}
+            >
+              {data.top_diagnoses.length === 0 ? <EmptyState icon={faIco(faNotesMedical)} title="No diagnoses recorded" /> : (
+                <Bars items={data.top_diagnoses.map((d) => ({ label: d.code ? `${d.description} (${d.code})` : d.description, n: d.n }))} />
+              )}
+            </ChartCard>
+            <ChartCard
+              title="Doctor workload"
+              description="Visits assigned to each doctor."
+              icon={faUsersGear}
+              action={<Button asChild variant="ghost" size="sm"><a href={csv("workload")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>}
+            >
+              {data.doctor_workload.length === 0 ? <EmptyState icon={faIco(faUsersGear)} title="No consultations yet" /> : (
+                <table className="w-full text-sm">
+                  <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="pb-2.5">Doctor</th><th className="pb-2.5 text-right">Visits</th><th className="pb-2.5 text-right">Completed</th></tr></thead>
+                  <tbody>{data.doctor_workload.map((d) => <tr key={d.doctor} className="border-t border-border/60"><td className="py-2.5">{d.doctor}</td><td className="py-2.5 text-right font-semibold tabular-nums">{d.visits}</td><td className="py-2.5 text-right tabular-nums">{d.completed}</td></tr>)}</tbody>
+                </table>
+              )}
+            </ChartCard>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <Breakdown title="Patient category" items={data.by_category} />
-            <Breakdown title="Gender" items={data.by_sex} />
-            <Breakdown title="Visit type" items={data.by_type} />
+            <Breakdown title="Patient category" icon={faChartPie} items={data.by_category} />
+            <Breakdown title="Gender" icon={faChartPie} items={data.by_sex} />
+            <Breakdown title="Visit type" icon={faChartPie} items={data.by_type} />
           </div>
-          <Card>
-            <CardHeader><CardTitle className="text-base">Average waiting times</CardTitle><CardDescription>Check-in to triage, triage to doctor, and check-in to completion.</CardDescription></CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <WaitStat label="Check-in → Triage" value={data.wait_times.triage_min} n={data.wait_times.triage_n} />
-                <WaitStat label="Triage → Doctor" value={data.wait_times.doctor_min} n={data.wait_times.doctor_n} />
-                <WaitStat label="Check-in → Completed" value={data.wait_times.total_min} n={data.wait_times.total_n} />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle className="text-base">Most requested lab tests</CardTitle></CardHeader>
-            <CardContent>{data.top_labs.length === 0 ? <EmptyState icon={FlaskConical} title="No lab requests" /> : <Bars items={data.top_labs} />}</CardContent>
-          </Card>
+          <ChartCard title="Average waiting times" description="Check-in to triage, triage to doctor, and check-in to completion." icon={faClock}>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <WaitStat label="Check-in → Triage" value={data.wait_times.triage_min} n={data.wait_times.triage_n} />
+              <WaitStat label="Triage → Doctor" value={data.wait_times.doctor_min} n={data.wait_times.doctor_n} />
+              <WaitStat label="Check-in → Completed" value={data.wait_times.total_min} n={data.wait_times.total_n} />
+            </div>
+          </ChartCard>
+          <ChartCard title="Most requested lab tests" icon={faFlaskVial}>
+            {data.top_labs.length === 0 ? <EmptyState icon={faIco(faFlaskVial)} title="No lab requests" /> : <Bars items={data.top_labs} />}
+          </ChartCard>
         </>
       )}
 
@@ -168,53 +162,51 @@ export function ReportsPanel() {
         <>
           <p className="text-sm text-muted-foreground">{formatDatePlain(revenue.from)} – {formatDatePlain(revenue.to)}</p>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard icon={Wallet} label="Collected" value={naira(revenue.totals.collected)} />
-            <StatCard icon={Receipt} label="Payments taken" value={revenue.totals.payments} tone="neutral" />
-            <StatCard icon={BanknoteArrowUp} label="Invoiced" value={naira(revenue.totals.invoiced)} tone="neutral" />
-            <StatCard icon={Landmark} label="Outstanding now" value={naira(revenue.outstanding.amount)} tone="red" />
+            <StatCard icon={faIco(faSackDollar)} label="Collected" value={naira(revenue.totals.collected)} />
+            <StatCard icon={faIco(faCoins)} label="Payments taken" value={revenue.totals.payments} tone="neutral" />
+            <StatCard icon={faIco(faFileInvoiceDollar)} label="Invoiced" value={naira(revenue.totals.invoiced)} tone="neutral" />
+            <StatCard icon={faIco(faWallet)} label="Outstanding now" value={naira(revenue.outstanding.amount)} tone="red" />
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <MethodCard title="Cash" icon={Wallet} amount={revenue.totals.cash} collected={revenue.totals.collected} />
-            <MethodCard title="POS" icon={CreditCard} amount={revenue.totals.pos} collected={revenue.totals.collected} />
-            <MethodCard title="Bank transfer" icon={Landmark} amount={revenue.totals.transfer} collected={revenue.totals.collected} />
+            <MethodCard title="Cash" icon={faIco(faCoins)} amount={revenue.totals.cash} collected={revenue.totals.collected} />
+            <MethodCard title="POS" icon={faIco(faCreditCard)} amount={revenue.totals.pos} collected={revenue.totals.collected} />
+            <MethodCard title="Bank transfer" icon={faIco(faLandmark)} amount={revenue.totals.transfer} collected={revenue.totals.collected} />
           </div>
 
-          <Card>
-            <CardHeader className="flex-row items-start justify-between gap-2">
-              <div><CardTitle className="text-base">Collected per day</CardTitle><CardDescription>Payments received, stacked by method.</CardDescription></div>
-              <Button asChild variant="ghost" size="sm"><a href={csv("revenue")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>
-            </CardHeader>
-            <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={revenue.per_day}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="oklch(0.596 0.125 213 / 18%)" />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} tickFormatter={(d: string) => d.slice(5)} minTickGap={16} />
-                  <YAxis tickLine={false} axisLine={false} fontSize={11} width={48} tickFormatter={(v: number) => "₦" + (v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
-                  <RTooltip cursor={{ fill: "oklch(0.596 0.125 213 / 10%)" }} contentStyle={{ borderRadius: 12, fontSize: 12 }} formatter={(v: number | string) => naira(Number(v))} />
-                  <Bar dataKey="cash" name="Cash" stackId="rev" fill="#0E8FAE" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="pos" name="POS" stackId="rev" fill="#0A5C73" />
-                  <Bar dataKey="transfer" name="Transfer" stackId="rev" fill="#7BC5D4" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+          <ChartCard
+            title="Collected per day"
+            description="Payments received, stacked by method."
+            icon={faChartColumn}
+            action={<Button asChild variant="ghost" size="sm"><a href={csv("revenue")} download><Download className="mr-1.5 h-3.5 w-3.5" /> CSV</a></Button>}
+          >
+            <FormalBarChart
+              data={revenue.per_day as unknown as Array<Record<string, unknown>>}
+              xKey="date"
+              stacked
+              series={[
+                { key: "cash", name: "Cash", color: CHART_COLORS.primary },
+                { key: "pos", name: "POS", color: CHART_COLORS.deep },
+                { key: "transfer", name: "Transfer", color: CHART_COLORS.light },
+              ]}
+              format={naira}
+              xTick={(d: string) => d.slice(5)}
+              yTick={(v: number) => "₦" + (v >= 1000 ? `${Math.round(v / 1000)}k` : v)}
+            />
+          </ChartCard>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Invoicing summary</CardTitle><CardDescription>Invoices raised in this period, plus the current balance picture.</CardDescription></CardHeader>
-            <CardContent>
-              <table className="w-full text-sm">
-                <tbody>
-                  <tr className="border-b"><td className="py-2">Invoices raised</td><td className="py-2 text-right font-semibold">{revenue.totals.invoices}</td></tr>
-                  <tr className="border-b"><td className="py-2">Invoiced (after discount)</td><td className="py-2 text-right font-semibold tabular-nums">{naira(revenue.totals.invoiced)}</td></tr>
-                  <tr className="border-b"><td className="py-2">Discounts given</td><td className="py-2 text-right tabular-nums">{naira(revenue.totals.discounts)}</td></tr>
-                  <tr className="border-b"><td className="py-2">Invoices waived</td><td className="py-2 text-right font-semibold">{revenue.totals.waived}</td></tr>
-                  <tr><td className="py-2">Currently outstanding ({revenue.outstanding.invoices} open / part-paid)</td><td className="py-2 text-right font-semibold tabular-nums">{naira(revenue.outstanding.amount)}</td></tr>
-                </tbody>
-              </table>
-              <p className="mt-3 text-xs text-muted-foreground">Prices are placeholders until the administrator sets the clinic tariff in Billing &gt; Price list. Refunds are not supported: an invoice with payments can be waived (with a reason) but not voided.</p>
-            </CardContent>
-          </Card>
+          <ChartCard title="Invoicing summary" description="Invoices raised in this period, plus the current balance picture." icon={faFileInvoiceDollar}>
+            <table className="w-full text-sm">
+              <tbody>
+                <tr className="border-b border-border/60"><td className="py-2.5">Invoices raised</td><td className="py-2.5 text-right font-semibold tabular-nums">{revenue.totals.invoices}</td></tr>
+                <tr className="border-b border-border/60"><td className="py-2.5">Invoiced (after discount)</td><td className="py-2.5 text-right font-semibold tabular-nums">{naira(revenue.totals.invoiced)}</td></tr>
+                <tr className="border-b border-border/60"><td className="py-2.5">Discounts given</td><td className="py-2.5 text-right tabular-nums">{naira(revenue.totals.discounts)}</td></tr>
+                <tr className="border-b border-border/60"><td className="py-2.5">Invoices waived</td><td className="py-2.5 text-right font-semibold tabular-nums">{revenue.totals.waived}</td></tr>
+                <tr><td className="py-2.5">Currently outstanding ({revenue.outstanding.invoices} open / part-paid)</td><td className="py-2.5 text-right font-semibold tabular-nums">{naira(revenue.outstanding.amount)}</td></tr>
+              </tbody>
+            </table>
+            <p className="mt-3 text-xs text-muted-foreground">Prices are placeholders until the administrator sets the clinic tariff in Billing &gt; Price list. Refunds are not supported: an invoice with payments can be waived (with a reason) but not voided.</p>
+          </ChartCard>
         </>
       )}
     </div>
@@ -245,12 +237,11 @@ function MethodCard({ title, icon: Icon, amount, collected }: { title: string; i
   );
 }
 
-function Breakdown({ title, items }: { title: string; items: Count[] }) {
+function Breakdown({ title, icon, items }: { title: string; icon: IconDefinition; items: Count[] }) {
   return (
-    <Card>
-      <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
-      <CardContent>{items.length === 0 ? <p className="text-sm text-muted-foreground">No data.</p> : <Bars items={items.map((i) => ({ label: pretty(i.label), n: i.n }))} />}</CardContent>
-    </Card>
+    <ChartCard title={title} icon={icon}>
+      {items.length === 0 ? <p className="text-sm text-muted-foreground">No data.</p> : <FormalDonut data={items.map((i) => ({ name: pretty(i.label), value: i.n }))} height={180} />}
+    </ChartCard>
   );
 }
 
