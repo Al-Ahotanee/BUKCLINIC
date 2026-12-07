@@ -74,11 +74,35 @@ Billing → Price list and the clinic details in Clinic settings.
 1. Create a project on [neon.tech](https://neon.tech) and copy the pooled connection string.
 2. `cp .env.example .env.local` and fill `DATABASE_URL` and `JWT_SECRET` (`openssl rand -base64 32`).
 3. `npm run migrate` once (or paste `scripts/neon-setup.sql` into the Neon SQL editor).
-4. Push to GitHub, import into Vercel, set `DATABASE_URL` and `JWT_SECRET`, deploy.
-5. Optional Jitsi: `JAAS_APP_ID`, `JAAS_KID`, `JAAS_PRIVATE_KEY` (see `.env.example`).
+4. Bringing your local data across: `npm run db:sync` (see the next section).
+5. Push to GitHub, import into Vercel, set `DATABASE_URL` and `JWT_SECRET`, deploy.
+6. Optional Jitsi: `JAAS_APP_ID`, `JAAS_KID`, `JAAS_PRIVATE_KEY` (see `.env.example`).
 
 Before going live: change the admin password, use a strong `JWT_SECRET`, and consider rate limiting
 on the login route.
+
+### Bringing Neon up to date (new tables, columns, rows)
+
+**Schema (tables and columns) is automatic.** The app applies the versioned migrations in
+`src/lib/migrations.mjs` on the first query of every server instance, so a deployed build upgrades
+its own Neon database on boot; `npm run migrate` runs the same migrations on demand (and creates
+the admin account). No manual SQL is ever needed for new tables or columns.
+
+**Rows (data) use the sync tool.** `scripts/sync-neon.mjs` copies every row from the local embedded
+database (`db/pglite-data`) into Neon. Stop the dev server first (`pkill -f "next dev"` — PGlite
+allows a single process), then:
+
+```bash
+npm run db:sync -- --dry-run          # plan + per-table row counts, writes nothing
+npm run db:sync                       # merge by primary key (default — safe for a live DB)
+npm run db:sync -- --mode=replace     # exact mirror: truncates Neon first, then copies
+npm run db:sync -- --verify           # per-table row-count comparison after the run
+```
+
+The tool applies migrations on both ends first, copies in foreign-key order, fixes every sequence
+(including the `BUKC-<year>-<no>` patient numbers) so new records never collide, and streams rows
+in parameter-sized batches that respect the Neon HTTP request limit. It can also rehearse the whole
+run without a cloud: `node scripts/sync-neon.mjs --pglite-target=/tmp/rehearsal`.
 
 ## Visit workflow
 
@@ -94,7 +118,7 @@ src/components/     site · dashboard (shell + role dashboards) · patients · v
                     chart · lab · pharmacy · billing · admin · ui (shadcn)
 src/lib/            db (Neon + PGlite) · auth (JWT + role guard) · migrations.mjs · domain modules
 docs/               SYSTEM_DESIGN.md · TODO.md · HANDOVER.md · USER_MANUAL.md · DIAGRAMS.md
-scripts/            migrate.mjs · neon-setup.sql · fetch-buk-assets.mjs · e2e.sh (API regression)
+scripts/            migrate.mjs · sync-neon.mjs (data → Neon) · neon-setup.sql · fetch-buk-assets.mjs · e2e.sh (API regression)
 ```
 
 ## Verification
