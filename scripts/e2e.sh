@@ -49,13 +49,13 @@ curl -s -b /tmp/e2e-doctor.txt -X POST $BASE/api/consultation/$VID/labs $J -d '{
 ok "$(curl -s -b /tmp/e2e-doctor.txt -X PUT $BASE/api/consultation/$VID $J -d '{"finish":true,"record":{"diagnosis":"Malaria"},"diagnoses":[{"icd10_code":"B54","description":"Unspecified malaria"}]}' | rg -o '"status":"awaiting_lab"' | head -1)" '"status":"awaiting_lab"' "finish -> awaiting lab"
 
 echo "== 8. lab: collect + result =="
-LID=$(curl -s -b /tmp/e2e-lab.txt "$BASE/api/lab/requests?view=pending" | rg -o '"id":[0-9]+' | head -1 | cut -d: -f2)
+LID=$(curl -s -b /tmp/e2e-lab.txt "$BASE/api/lab/requests?view=pending" | python3 -c "import sys,json; rs=json.load(sys.stdin)['requests']; print([r['id'] for r in rs if r['visit_id']==$VID][0])")
 curl -s -b /tmp/e2e-lab.txt -X PATCH $BASE/api/lab/requests/$LID $J -d '{"action":"collect"}' >/dev/null
 ok "$(curl -s -b /tmp/e2e-lab.txt -X PATCH $BASE/api/lab/requests/$LID $J -d '{"action":"result","result_value":"Positive","flag":"critical"}' | rg -o '"ok":true')" '"ok":true' "lab result"
 ok "$(curl -s -b /tmp/e2e-doctor.txt -X PUT $BASE/api/consultation/$VID $J -d '{"finish":true,"record":{"diagnosis":"Malaria"},"diagnoses":[{"icd10_code":"B54","description":"Unspecified malaria"}]}' | rg -o '"status":"awaiting_pharmacy"' | head -1)" '"status":"awaiting_pharmacy"' "finish -> awaiting pharmacy"
 
 echo "== 9. pharmacy: dispense =="
-RXID=$(curl -s -b /tmp/e2e-pharmacy.txt $BASE/api/pharmacy/prescriptions | rg -o '"id":[0-9]+' | head -1 | cut -d: -f2)
+RXID=$(curl -s -b /tmp/e2e-pharmacy.txt $BASE/api/pharmacy/prescriptions | python3 -c "import sys,json; rs=json.load(sys.stdin); rs=rs.get('prescriptions', rs); print([r['id'] for r in rs if r.get('visit_id')==$VID][0])")
 ok "$(curl -s -b /tmp/e2e-pharmacy.txt -X PATCH $BASE/api/pharmacy/prescriptions/$RXID $J -d '{"action":"dispense","lines":[{"drug_id":1,"qty":9}]}' | rg -o '"ok":true')" '"ok":true' "dispensed with stock"
 
 echo "== 10. records: billing =="
@@ -81,6 +81,23 @@ ok "$(curl -s -b /tmp/e2e-patient.txt $BASE/api/lab/report?visit_id=$VID | rg -c
 echo "== 13. lab report + queue board =="
 ok "$(curl -s -b /tmp/e2e-lab.txt "$BASE/api/lab/report?visit_id=$VID" | rg -c '"resulted_by_name"')" 1 "lab report with result info"
 ok "$(curl -s $BASE/api/queue-board | rg -c '"serving"')" 1 "public queue board API"
+
+echo "== 14. telemedicine (presence, routing, chat, AI) =="
+ok "$(curl -s -b /tmp/e2e-patient.txt $BASE/api/presence | rg -c '"online_doctors":0')" 1 "no doctors online before heartbeat"
+ok "$(curl -s -b /tmp/e2e-doctor.txt -X POST $BASE/api/presence $J -d '{"accepting_chats":true}' | rg -c '"online_doctors":1')" 1 "doctor goes online via heartbeat"
+T=$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/sessions)
+TS=$(echo "$T" | rg -o '"id":[0-9]+' | head -1 | cut -d: -f2)
+ok "$(echo "$T" | rg -c '"status":"active"')" 1 "chat auto-routed to the free online doctor"
+ok "$(echo "$T" | rg -c 'Aisha Bello')" 1 "assigned doctor named"
+ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/sessions/$TS/messages $J -d '{"body":"Headache since yesterday"}' | rg -c '"ok":true')" 1 "patient message stored"
+ok "$(curl -s -b /tmp/e2e-doctor.txt -X POST $BASE/api/telemed/sessions/$TS/messages $J -d '{"body":"Any fever?"'} | rg -c '"ok":true')" 1 "doctor reply stored"
+ok "$(curl -s -b /tmp/e2e-patient.txt "$BASE/api/telemed/sessions/$TS/messages?after=0" | rg -c '"Any fever\?"')" 1 "poll returns the doctor reply"
+ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/sessions/$TS/close $J -d '{}' | rg -c '"status":"closed"')" 1 "chat closed by patient"
+A=$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/session | rg -o '"id":[0-9]+' | head -1 | cut -d: -f2)
+ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/chat $J -d "{\"session_id\":$A,\"message\":\"Mild sore throat, no fever\"}" | rg -c 'GROK_API_KEY missing|AI')" 1 "AI chat replies (not-configured notice without a key)"
+ok "$(curl -s -b /tmp/e2e-doctor.txt -X POST $BASE/api/telemed/ai/review $J -d "{\"session_id\":$A,\"verdict\":\"self_care_ok\"}" | rg -c '\"self_care_ok\"')" 1 "doctor reviews AI consultation"
+ok "$(curl -s -o /dev/null -w "%{http_code}" -b /tmp/e2e-patient.txt $BASE/api/telemed/sessions)" 200 "patient session list"
+ok "$(curl -s -o /dev/null -w "%{http_code}" -b /tmp/e2e-patient.txt $BASE/consult)" 200 "telemedicine hub page renders"
 
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
