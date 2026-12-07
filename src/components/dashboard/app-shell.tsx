@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
+  MonitorPlay,
   Settings2,
   Shield,
   Stethoscope,
@@ -41,14 +42,15 @@ import { NotificationsBell } from "./notifications-bell";
 type AnySection = StudentSection | DoctorSection | AdminSection | StaffSection;
 
 interface NavItem {
-  key: AnySection;
+  key: AnySection | string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  href?: string; // when set the item is a link (e.g. the telemedicine suite) instead of an in-app section
 }
 
 const NAV: Record<Role, NavItem[]> = {
-  patient: STUDENT_SECTIONS,
-  doctor: DOCTOR_SECTIONS,
+  patient: [...STUDENT_SECTIONS, { key: "consult", label: "Consult online", icon: MonitorPlay, href: "/consult" }],
+  doctor: [...DOCTOR_SECTIONS, { key: "consult", label: "Live chat", icon: MonitorPlay, href: "/consult" }],
   admin: ADMIN_SECTIONS,
   records: STAFF_SECTIONS.records,
   nurse: STAFF_SECTIONS.nurse,
@@ -60,7 +62,7 @@ const ROLE_LABEL = PORTAL_LABEL;
 
 export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () => void }) {
   const items = NAV[user.role];
-  const [section, setSection] = useState<AnySection>(items[0].key);
+  const [section, setSection] = useState<AnySection>(items[0].key as AnySection);
   const [mobileOpen, setMobileOpen] = useState(false);
   const current = items.find((i) => i.key === section) ?? items[0];
 
@@ -68,21 +70,8 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
     <nav className="flex flex-col gap-1 px-3" aria-label="Dashboard sections">
       {items.map((item) => {
         const active = item.key === section;
-        return (
-          <button
-            key={item.key}
-            onClick={() => {
-              setSection(item.key);
-              setMobileOpen(false);
-            }}
-            aria-current={active ? "page" : undefined}
-            className={
-              "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors " +
-              (active
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground")
-            }
-          >
+        const inner = (
+          <>
             <item.icon className={"h-4.5 w-4.5 " + (active ? "text-primary" : "")} />
             {item.label}
             {item.key === "messages" && (extra?.badge ?? 0) > 0 && (
@@ -90,6 +79,31 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
                 {extra!.badge}
               </span>
             )}
+          </>
+        );
+        const cls =
+          "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors " +
+          (active
+            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+            : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground");
+        if (item.href) {
+          return (
+            <Link key={item.key} href={item.href} className={cls}>
+              {inner}
+            </Link>
+          );
+        }
+        return (
+          <button
+            key={item.key}
+            onClick={() => {
+              setSection(item.key as AnySection);
+              setMobileOpen(false);
+            }}
+            aria-current={active ? "page" : undefined}
+            className={cls}
+          >
+            {inner}
           </button>
         );
       })}

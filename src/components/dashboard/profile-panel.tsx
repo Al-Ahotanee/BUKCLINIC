@@ -1,19 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { KeyRound, Loader2, Phone, Save, ShieldCheck, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, KeyRound, Loader2, Phone, Save, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { api, initials, type SessionUser } from "@/lib/api";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { resizeToDataUrl } from "@/lib/photo";
+import type { Patient } from "@/lib/patients-types";
 
 export function ProfilePanel({ user }: { user: SessionUser }) {
   const [phone, setPhone] = useState(user.phone ?? "");
   const [phoneBusy, setPhoneBusy] = useState(false);
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (user.role !== "patient") return;
+    api<{ patient: Patient }>("/api/patients/me").then((r) => {
+      if (r.ok) setPatient(r.data.patient);
+    });
+  }, [user.role]);
+
+  async function savePhoto(file: File | undefined) {
+    if (!file || !patient) return;
+    try {
+      const photo = await resizeToDataUrl(file);
+      const r = await api<{ patient: Patient }>(`/api/patients/${patient.id}/photo`, { method: "POST", body: { photo } });
+      if (!r.ok) return toast.error(r.error);
+      setPatient(r.data.patient);
+      toast.success("Photo updated");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not upload the photo");
+    }
+  }
 
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -61,9 +85,31 @@ export function ProfilePanel({ user }: { user: SessionUser }) {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-4">
-            <Avatar className="h-14 w-14">
-              <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">{initials(user.name)}</AvatarFallback>
-            </Avatar>
+            <div className="relative">
+              <Avatar className="h-14 w-14 border">
+                {patient?.photo_url ? <AvatarImage src={patient.photo_url} alt="" /> : null}
+                <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">{initials(user.name)}</AvatarFallback>
+              </Avatar>
+              {user.role === "patient" && (
+                <>
+                  <input
+                    ref={photoInput}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => savePhoto(e.target.files?.[0])}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Change photo"
+                    onClick={() => photoInput.current?.click()}
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm transition-colors hover:text-primary"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </div>
             <div className="min-w-0">
               <CardTitle className="truncate">{user.name}</CardTitle>
               <CardDescription className="truncate">{user.email}</CardDescription>

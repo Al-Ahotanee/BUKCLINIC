@@ -4,33 +4,9 @@ import { useRef, useState } from "react";
 import { Camera, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, initials } from "@/lib/api";
+import { resizeToDataUrl } from "@/lib/photo";
 import type { Patient } from "@/lib/patients-types";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-
-/** Reads an image file, squares-crops nothing (keeps aspect), resizes to <=320px and returns a JPEG data URL. */
-async function resizeToDataUrl(file: File, max = 320): Promise<string> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") throw new Error("Choose a JPEG, PNG or WebP image");
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    const w = Math.max(1, Math.round(img.width * scale));
-    const h = Math.max(1, Math.round(img.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not process the image");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    return canvas.toDataURL("image/jpeg", 0.85);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 /**
  * Patient avatar: photo when present, initials otherwise. With `canUpload` (records / admin),

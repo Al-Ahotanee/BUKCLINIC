@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, GraduationCap, Loader2, LockKeyhole, Mail, Phone } from "lucide-react";
+import { Camera, Eye, EyeOff, GraduationCap, Loader2, LockKeyhole, Mail, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { api, initials } from "@/lib/api";
+import { resizeToDataUrl } from "@/lib/photo";
 import { AuthShell } from "@/components/dashboard/auth-shell";
 
 export default function Register() {
@@ -17,7 +19,18 @@ export default function Register() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState("");
+  const photoInput = useRef<HTMLInputElement>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    try {
+      setPhoto(await resizeToDataUrl(file));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not process the image");
+    }
+  }
 
   function validate() {
     if (f.name.trim().length < 2) return "Enter your full name";
@@ -37,7 +50,7 @@ export default function Register() {
     }
     setBusy(true);
     setError("");
-    const r = await api("/api/auth/register", { method: "POST", body: f });
+    const r = await api("/api/auth/register", { method: "POST", body: { ...f, photo: photo || undefined } });
     if (r.ok) {
       toast.success("Account created", { description: "Welcome to the Bayero University Clinic platform." });
       router.push("/dashboard");
@@ -53,6 +66,31 @@ export default function Register() {
       subtitle="Sign up with your matriculation number — it takes less than a minute."
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
+        <div className="flex items-center gap-4">
+          <Avatar className="h-16 w-16 border-2 border-dashed">
+            {photo ? <AvatarImage src={photo} alt="Your photo" /> : null}
+            <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">
+              {f.name ? initials(f.name) : <Camera className="h-5 w-5 opacity-60" />}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1">
+            <Label htmlFor="photo" className="text-sm">
+              Passport photo <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <p className="mt-0.5 text-xs text-muted-foreground">Shown on your clinic card — resized automatically.</p>
+            <input ref={photoInput} id="photo" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+            <div className="mt-2 flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => photoInput.current?.click()}>
+                <Camera className="mr-1.5 h-3.5 w-3.5" /> {photo ? "Change photo" : "Upload photo"}
+              </Button>
+              {photo && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setPhoto("")}>
+                  Remove
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="name">Full name</Label>
           <Input id="name" value={f.name} onChange={set("name")} placeholder="e.g. Musa Ibrahim" className="h-11" autoComplete="name" required />
