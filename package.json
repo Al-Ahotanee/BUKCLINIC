@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "db:sync": "node --env-file-if-exists=.env.local scripts/sync-neon.mjs",
     "assets": "node scripts/fetch-buk-assets.mjs"
   },
   "dependencies": {
