@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, History, Loader2, PackagePlus, Plus, Search } from "lucide-react";
+import { AlertTriangle, History, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { DRUG_FORMS, type Drug, type StockAlerts, type StockMovement } from "@/lib/pharmacy-types";
@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/dashboard/stat-card";
+import { DataTable } from "@/components/ui/data-table";
 
 type Action = { drug: Drug; kind: "receive" | "adjust" } | null;
 
@@ -19,7 +18,6 @@ type Action = { drug: Drug; kind: "receive" | "adjust" } | null;
 export function StockPanel() {
   const [drugs, setDrugs] = useState<Drug[] | null>(null);
   const [alerts, setAlerts] = useState<StockAlerts | null>(null);
-  const [q, setQ] = useState("");
   const [action, setAction] = useState<Action>(null);
   const [history, setHistory] = useState<{ drug: Drug; rows: StockMovement[] } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -37,8 +35,6 @@ export function StockPanel() {
     const r = await api<{ movements: StockMovement[] }>(`/api/pharmacy/stock?drug_id=${drug.id}`);
     if (r.ok) setHistory({ drug, rows: r.data.movements });
   }
-
-  const shown = (drugs ?? []).filter((d) => d.name.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
     <div className="space-y-4">
@@ -59,43 +55,40 @@ export function StockPanel() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search drug…" className="h-10 pl-9" aria-label="Search drugs" />
-        </div>
-        <Button size="sm" className="ml-auto" onClick={() => setAdding(true)}><Plus className="mr-1.5 h-4 w-4" /> Add drug</Button>
-      </div>
-
-      {drugs === null ? (
-        <Skeleton className="h-64 rounded-xl" />
-      ) : shown.length === 0 ? (
-        <EmptyState icon={PackagePlus} title="No drugs found" desc="Add the drug to the formulary, then receive stock." />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground"><tr><th className="p-2.5">Drug</th><th className="p-2.5">On hand</th><th className="p-2.5">Re-order at</th><th className="p-2.5">Price ₦</th><th className="p-2.5">Status</th><th className="p-2.5 text-right">Actions</th></tr></thead>
-            <tbody>
-              {shown.map((d) => (
-                <tr key={d.id} className={`border-t ${d.active ? "" : "opacity-50"}`}>
-                  <td className="p-2.5 font-medium">{d.name}</td>
-                  <td className="p-2.5 tabular-nums">{d.stock}</td>
-                  <td className="p-2.5 tabular-nums text-muted-foreground">{d.reorder_level}</td>
-                  <td className="p-2.5 tabular-nums"><button className="underline decoration-dotted" onClick={() => setPriceFor(d)} aria-label={`Set price for ${d.name}`}>{d.unit_price > 0 ? d.unit_price : "set"}</button></td>
-                  <td className="p-2.5">
-                    {d.stock <= 0 ? <Badge variant="destructive">Out</Badge> : d.stock <= d.reorder_level ? <Badge className="bg-amber-500 text-white hover:bg-amber-500">Low</Badge> : <Badge variant="secondary">OK</Badge>}
-                  </td>
-                  <td className="whitespace-nowrap p-2.5 text-right">
-                    <Button size="sm" variant="outline" className="mr-1.5" onClick={() => setAction({ drug: d, kind: "receive" })}>Receive</Button>
-                    <Button size="sm" variant="ghost" className="mr-1" onClick={() => setAction({ drug: d, kind: "adjust" })}>Adjust</Button>
-                    <Button size="icon" variant="ghost" aria-label="Stock history" onClick={() => openHistory(d)}><History className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable<Drug>
+          label="Drug formulary and stock"
+          loading={drugs === null}
+          columns={[
+            { key: "name", header: "Drug", width: "30%", sortable: true, sortValue: (d) => d.name.toLowerCase(), render: (d) => <span className="font-medium">{d.name}</span> },
+            { key: "stock", header: "On hand", align: "right", sortable: true, sortValue: (d) => d.stock, render: (d) => <span className="tabular-nums font-medium">{d.stock}</span> },
+            { key: "reorder_level", header: "Re-order at", align: "right", sortable: true, sortValue: (d) => d.reorder_level, render: (d) => <span className="tabular-nums text-muted-foreground">{d.reorder_level}</span> },
+            { key: "unit_price", header: "Price ₦", align: "right", sortable: true, sortValue: (d) => d.unit_price, render: (d) => <button className="underline decoration-dotted underline-offset-4 tabular-nums" onClick={() => setPriceFor(d)} aria-label={`Set price for ${d.name}`}>{d.unit_price > 0 ? d.unit_price.toLocaleString() : "set"}</button> },
+            { key: "status", header: "Status", align: "center", render: (d) => (d.stock <= 0 ? <Badge variant="destructive">Out</Badge> : d.stock <= d.reorder_level ? <Badge className="bg-amber-500 text-white hover:bg-amber-500">Low</Badge> : <Badge variant="secondary">OK</Badge>) },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              nowrap: true,
+              render: (d) => (
+                <span className="inline-flex items-center gap-1">
+                  <Button size="sm" variant="outline" onClick={() => setAction({ drug: d, kind: "receive" })}>Receive</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAction({ drug: d, kind: "adjust" })}>Adjust</Button>
+                  <Button size="icon" variant="ghost" aria-label="Stock history" onClick={() => openHistory(d)}><History className="h-4 w-4" /></Button>
+                </span>
+              ),
+            },
+          ]}
+          rows={drugs}
+          getRowKey={(d) => d.id}
+          defaultPageSize={10}
+          minWidth="720px"
+          clientFilter={(d, term) => d.name.toLowerCase().includes(term)}
+          searchPlaceholder="Search drug…"
+          emptyTitle="No drugs found"
+          emptyDesc="Add the drug to the formulary, then receive stock."
+          emptyAction={<Button size="sm" onClick={() => setAdding(true)}><Plus className="mr-1.5 h-4 w-4" /> Add drug</Button>}
+          toolbar={<Button size="sm" className="ml-auto" onClick={() => setAdding(true)}><Plus className="mr-1.5 h-4 w-4" /> Add drug</Button>}
+        />
 
       {action && <MovementDialog key={`${action.drug.id}-${action.kind}`} action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); load(); }} />}
       {priceFor && <PriceDialog key={priceFor.id} drug={priceFor} onClose={() => setPriceFor(null)} onDone={() => { setPriceFor(null); load(); }} />}

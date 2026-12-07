@@ -1,93 +1,121 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CreditCard, Loader2, Pencil, Phone, Search, UserPlus, Users } from "lucide-react";
+import { faUserPlus } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { api, formatDatePlain } from "@/lib/api";
 import type { Role } from "@/lib/roles";
 import { CATEGORY_LABEL, ageOf, fullName, type Patient } from "@/lib/patients-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyState } from "@/components/dashboard/stat-card";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { Loader2, Pencil, CreditCard } from "lucide-react";
 import { PatientFormSheet } from "./patient-form";
 import { PatientCardDialog } from "./patient-card";
 import { PatientPhoto } from "./photo-upload";
 import { PatientChart } from "@/components/chart/patient-chart";
 
+const PAGE_SIZE = 10;
+
 function initialsOf(p: Patient) {
   return ((p.first_name[0] ?? "") + (p.last_name[0] ?? "")).toUpperCase();
 }
 
-/** Patient search + registration (records) and read/clinical-update (nurse, doctor). */
+/** Patient search + registration (records) and read/clinical-update (nurse, doctor).
+ *  Formal, paginated table — built for registries that grow into the thousands. */
 export function PatientsPanel({ role }: { role: Role }) {
   const canRegister = role === "records" || role === "admin";
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<Patient[] | null>(null);
+  const [rows, setRows] = useState<Patient[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Patient | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [cardOf, setCardOf] = useState<Patient | null>(null);
   const seq = useRef(0);
 
-  const load = useCallback((term: string) => {
+  const load = useCallback((term: string, pageNum: number) => {
     const my = ++seq.current;
-    api<{ patients: Patient[] }>(`/api/patients?q=${encodeURIComponent(term)}`).then((r) => {
-      if (my === seq.current) setItems(r.ok ? r.data.patients : []);
+    setBusy(true);
+    api<{ patients: Patient[]; total: number }>(`/api/patients?q=${encodeURIComponent(term)}&limit=${PAGE_SIZE}&offset=${pageNum * PAGE_SIZE}`).then((r) => {
+      if (my !== seq.current) return;
+      if (r.ok) { setRows(r.data.patients); setTotal(r.data.total); }
+      else { setRows([]); setTotal(0); }
+      setBusy(false);
     });
   }, []);
 
-  // Debounced search
+  // Debounced server-side search; page resets with the query.
   useEffect(() => {
-    const t = setTimeout(() => load(q), q ? 250 : 0);
+    const t = setTimeout(() => load(q, page), q ? 250 : 0);
     return () => clearTimeout(t);
-  }, [q, load]);
+  }, [q, page, load]);
 
   function saved(p: Patient) {
     setSelected(p);
-    load(q);
+    load(q, page);
   }
+
+  const columns: Column<Patient>[] = [
+    {
+      key: "name",
+      header: "Patient",
+      width: "26%",
+      sortValue: (p) => fullName(p).toLowerCase(),
+      render: (p) => (
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initialsOf(p)}</span>
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span className="truncate font-semibold">{fullName(p)}</span>
+              {p.has_account && <Badge variant="secondary" className="rounded-full bg-primary/10 text-[10px] text-primary">Portal</Badge>}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">{p.id_no || "—"}</span>
+          </span>
+        </div>
+      ),
+    },
+    { key: "patient_no", header: "Patient no.", nowrap: true, render: (p) => <span className="font-mono text-xs">{p.patient_no}</span> },
+    { key: "category", header: "Category", render: (p) => <Badge variant="outline" className="capitalize">{CATEGORY_LABEL[p.category]}</Badge> },
+    { key: "sex", header: "Sex", align: "center", render: (p) => <span className="capitalize">{p.sex || "—"}</span> },
+    { key: "age", header: "Age", align: "right", sortValue: (p) => (p.date_of_birth ? new Date(p.date_of_birth).getTime() : null), render: (p) => (p.date_of_birth ? ageOf(p.date_of_birth) : "—") },
+    { key: "phone", header: "Phone", render: (p) => <span className="tabular-nums">{p.phone || "—"}</span> },
+    { key: "created_at", header: "Registered", align: "right", sortValue: (p) => p.created_at, render: (p) => <span className="text-muted-foreground">{formatDatePlain(p.created_at.slice(0, 10))}</span> },
+  ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-md flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, patient no., matric / staff no., phone…" className="h-10 pl-9" aria-label="Search patients" />
-        </div>
-        {canRegister && (
-          <Button className="ml-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>
-            <UserPlus className="mr-1.5 h-4 w-4" /> Register patient
-          </Button>
-        )}
-      </div>
-
-      {items === null ? (
-        <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[72px] rounded-xl" />)}</div>
-      ) : items.length === 0 ? (
-        <EmptyState icon={Users} title={q ? "No patient found" : "No patients registered yet"} desc={q ? "Check the spelling, or try the patient number or phone." : canRegister ? "Use Register patient to add the first one." : "Registered patients will appear here."} />
-      ) : (
-        <div className="space-y-2">
-          {items.map((p) => (
-            <button key={p.id} type="button" onClick={() => setSelected(p)} className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-all hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">{initialsOf(p)}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2">
-                  <span className="font-semibold">{fullName(p)}</span>
-                  <Badge variant="secondary" className="rounded-full text-[10px]">{CATEGORY_LABEL[p.category]}</Badge>
-                  {p.has_account && <Badge variant="secondary" className="rounded-full bg-primary/10 text-[10px] text-primary">Portal</Badge>}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  <span className="font-mono">{p.patient_no}</span>{p.id_no ? ` · ${p.id_no}` : ""}{p.sex ? ` · ${p.sex}` : ""}{p.date_of_birth ? ` · ${ageOf(p.date_of_birth)}` : ""}
-                </span>
-              </span>
-              {p.phone && <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex"><Phone className="h-3 w-3" />{p.phone}</span>}
-            </button>
-          ))}
-        </div>
-      )}
+      <DataTable<Patient>
+        label="Patient registry"
+        columns={columns}
+        rows={rows}
+        getRowKey={(p) => p.id}
+        loading={rows === null}
+        minWidth="860px"
+        emptyTitle={q ? "No patient found" : "No patients registered yet"}
+        emptyDesc={q ? "Check the spelling, or try the patient number or phone." : canRegister ? "Use Register patient to add the first one." : "Registered patients will appear here."}
+        emptyAction={
+          canRegister ? (
+            <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
+              <FontAwesomeIcon icon={faUserPlus} className="mr-1.5 h-3.5 w-3.5" /> Register patient
+            </Button>
+          ) : undefined
+        }
+        search={{ value: q, onChange: (v) => { setQ(v); setPage(0); }, placeholder: "Search name, patient no., matric / staff no., phone…", label: "Search patients" }}
+        server={{ page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)), total, onPageChange: setPage }}
+        onRowClick={(p) => setSelected(p)}
+        toolbar={
+          canRegister && total > 0 ? (
+            <Button className="ml-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>
+              <FontAwesomeIcon icon={faUserPlus} className="mr-1.5 h-3.5 w-3.5" /> Register patient
+            </Button>
+          ) : undefined
+        }
+      />
 
       <ProfileSheet
         patient={selected}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FlaskConical, Loader2, Printer } from "lucide-react";
+import { Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { ageOf } from "@/lib/patients-types";
@@ -12,9 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable } from "@/components/ui/data-table";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/dashboard/stat-card";
-import { cn } from "@/lib/utils";
 import { LabReportDialog } from "./lab-report";
 
 const FLAG_CLS = { normal: "text-emerald-600", high: "text-amber-600", low: "text-amber-600", critical: "text-destructive font-semibold" } as const;
@@ -51,30 +51,72 @@ export function LabWorklist() {
       </div>
       {items === null ? (
         <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
-      ) : items.length === 0 ? (
-        <EmptyState icon={FlaskConical} title={view === "pending" ? "No pending tests" : "No results entered today"} desc="Requests from doctors appear here as soon as they are sent." />
       ) : (
-        <ul className="space-y-3">
-          {items.map((l) => (
-            <li key={l.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4", l.priority === "urgent" && l.status !== "completed" && "border-amber-500/50")}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10"><FlaskConical className="h-5 w-5 text-primary" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{l.test_name} {l.priority === "urgent" && <Badge variant="outline" className="ml-1 border-amber-500/50 text-amber-700 dark:text-amber-300">Urgent</Badge>}</p>
-                <p className="truncate text-xs text-muted-foreground">{l.patient_name} · {l.patient_no}{l.date_of_birth ? ` · ${ageOf(l.date_of_birth)}` : ""}{l.sex ? ` · ${l.sex}` : ""} · requested {l.requested_time}{l.requested_by_name ? ` by ${l.requested_by_name}` : ""}</p>
-                {l.clinical_note && <p className="text-xs">Note: {l.clinical_note}</p>}
-                {l.status === "completed" && (
-                  <p className="mt-0.5 text-sm"><span className={l.flag ? FLAG_CLS[l.flag] : ""}>{l.result_value} {l.unit}</span>{l.flag ? ` (${l.flag})` : ""}{l.reference_range ? <span className="text-xs text-muted-foreground"> · ref {l.reference_range}</span> : null}{l.result_text ? <span className="block text-xs text-muted-foreground">{l.result_text}</span> : null}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="capitalize">{l.status}</Badge>
-                {l.status === "requested" && <Button size="sm" variant="outline" onClick={() => collect(l)}>Collect sample</Button>}
-                {l.status === "collected" && <Button size="sm" onClick={() => setEntering(l)}>Enter result</Button>}
-                {l.status === "completed" && <Button size="sm" variant="outline" onClick={() => setReportOf(l.visit_id)}><Printer className="mr-1.5 h-3.5 w-3.5" /> Report</Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <DataTable<LabWorkItem>
+          label="Laboratory worklist"
+          columns={[
+            {
+              key: "test",
+              header: "Test",
+              width: "24%",
+              sortValue: (l) => l.test_name,
+              render: (l) => (
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-semibold">{l.test_name}{l.priority === "urgent" && l.status !== "completed" && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">Urgent</Badge>}</span>
+                  {l.clinical_note && <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={l.clinical_note}>Note: {l.clinical_note}</span>}
+                </span>
+              ),
+            },
+            {
+              key: "patient",
+              header: "Patient",
+              width: "24%",
+              sortValue: (l) => l.patient_name.toLowerCase(),
+              render: (l) => (
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{l.patient_name}</span>
+                  <span className="block truncate text-xs text-muted-foreground"><span className="font-mono">{l.patient_no}</span>{l.date_of_birth ? ` · ${ageOf(l.date_of_birth)}` : ""}{l.sex ? ` · ${l.sex}` : ""}</span>
+                </span>
+              ),
+            },
+            { key: "requested_time", header: "Requested", nowrap: true, sortValue: (l) => l.requested_time, render: (l) => <span className="text-xs text-muted-foreground">{l.requested_time}{l.requested_by_name ? <span className="block">by {l.requested_by_name}</span> : null}</span> },
+            { key: "status", header: "Status", align: "center", sortValue: (l) => l.status, render: (l) => <Badge variant="secondary" className="capitalize">{l.status}</Badge> },
+            {
+              key: "result",
+              header: "Result",
+              width: "22%",
+              render: (l) =>
+                l.status === "completed" ? (
+                  <span className="text-sm">
+                    <span className={l.flag ? FLAG_CLS[l.flag] : ""}>{l.result_value} {l.unit}</span>
+                    {l.flag ? <span className="text-xs text-muted-foreground"> ({l.flag})</span> : null}
+                    {l.reference_range ? <span className="block text-xs text-muted-foreground">ref {l.reference_range}</span> : null}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              nowrap: true,
+              render: (l) => (
+                <span className="inline-flex items-center gap-2">
+                  {l.status === "requested" && <Button size="sm" variant="outline" onClick={() => collect(l)}>Collect sample</Button>}
+                  {l.status === "collected" && <Button size="sm" onClick={() => setEntering(l)}>Enter result</Button>}
+                  {l.status === "completed" && <Button size="sm" variant="outline" onClick={() => setReportOf(l.visit_id)}><Printer className="mr-1.5 h-3.5 w-3.5" /> Report</Button>}
+                </span>
+              ),
+            },
+          ]}
+          rows={items}
+          getRowKey={(l) => l.id}
+          defaultPageSize={10}
+          minWidth="880px"
+          emptyTitle={view === "pending" ? "No pending tests" : "No results entered today"}
+          emptyDesc="Requests from doctors appear here as soon as they are sent."
+        />
       )}
       <Sheet open={!!entering} onOpenChange={(o) => !o && setEntering(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">

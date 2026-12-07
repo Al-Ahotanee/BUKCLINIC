@@ -7,6 +7,7 @@ import { INVOICE_LABEL, naira, type InvoiceSummary } from "@/lib/billing-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, StatCard } from "@/components/dashboard/stat-card";
+import { DataTable } from "@/components/ui/data-table";
 import { BillingPrintDialog, type PrintTarget } from "./invoice-print";
 
 const STATUS_CLS: Record<string, string> = { open: "bg-amber-500 text-white", partial: "bg-sky-600 text-white", paid: "bg-emerald-600 text-white", waived: "bg-muted text-foreground" };
@@ -48,24 +49,24 @@ export function MyBills() {
       {rows.length === 0 ? (
         <EmptyState icon={Receipt} title="No bills yet" desc="Invoices for your clinic visits will appear here." />
       ) : (
-        <ul className="space-y-2">
-          {rows.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="font-mono font-semibold">{i.invoice_no}</p>
-                <p className="text-xs text-muted-foreground">{when(i.created_at)}{i.visit_id ? ` · Visit #${i.visit_id}` : ""}</p>
-              </div>
-              <Badge className={STATUS_CLS[i.status] ?? ""}>{INVOICE_LABEL[i.status]}</Badge>
-              <div className="text-right">
-                <p className="font-semibold tabular-nums">{naira(i.total)}</p>
-                <p className="text-xs text-muted-foreground tabular-nums">{i.balance > 0 ? `${naira(i.paid)} paid · ${naira(i.balance)} due` : "Settled"}</p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setPrint({ invoiceId: i.id })}>
-                <Eye className="mr-1.5 h-3.5 w-3.5" /> View
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <DataTable<InvoiceSummary>
+          label="My clinic bills"
+          columns={[
+            { key: "invoice_no", header: "Invoice", nowrap: true, sortValue: (i) => i.invoice_no, render: (i) => <span className="font-mono text-xs font-semibold">{i.invoice_no}</span> },
+            { key: "created_at", header: "Date", nowrap: true, sortValue: (i) => i.created_at, render: (i) => <span className="text-muted-foreground">{when(i.created_at)}</span> },
+            { key: "visit", header: "Visit", align: "center", render: (i) => (i.visit_id ? <span className="tabular-nums text-muted-foreground">#{i.visit_id}</span> : "—") },
+            { key: "status", header: "Status", align: "center", sortValue: (i) => i.status, render: (i) => <Badge className={STATUS_CLS[i.status] ?? ""}>{INVOICE_LABEL[i.status]}</Badge> },
+            { key: "total", header: "Total", align: "right", sortable: true, sortValue: (i) => i.total, render: (i) => <span className="font-semibold tabular-nums">{naira(i.total)}</span> },
+            { key: "paid", header: "Paid", align: "right", sortable: true, sortValue: (i) => i.paid, render: (i) => <span className="tabular-nums text-muted-foreground">{naira(i.paid)}</span> },
+            { key: "balance", header: "Due", align: "right", sortable: true, sortValue: (i) => i.balance, render: (i) => <span className={`tabular-nums ${i.balance > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{naira(i.balance)}</span> },
+            { key: "actions", header: "", align: "right", nowrap: true, render: (i) => <Button type="button" variant="outline" size="sm" onClick={() => setPrint({ invoiceId: i.id })}><Eye className="mr-1.5 h-3.5 w-3.5" /> View</Button> },
+          ]}
+          rows={rows}
+          getRowKey={(i) => i.id}
+          defaultPageSize={10}
+          minWidth="760px"
+          emptyTitle="No bills yet"
+        />
       )}
 
       <p className="text-xs text-muted-foreground">
