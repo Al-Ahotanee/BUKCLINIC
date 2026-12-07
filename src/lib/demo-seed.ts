@@ -198,12 +198,12 @@ export async function seedDemoStock(pg: PGlite) {
  * admin reports, dashboards, lab worklist and pharmacy queue all have real data
  * to chart and list in the preview. Production starts empty.
  */
-export async function seedDemoVisits(pg: PGlite) {
+export async function seedDemoVisits(pg: PGlite): Promise<boolean> {
   const has = await pg.query("SELECT 1 FROM visits LIMIT 1");
-  if (has.rows.length) return;
+  if (has.rows.length) return false;
 
   const patients = (await pg.query<{ id: number }>("SELECT id FROM patients ORDER BY id LIMIT 3")).rows.map((r) => r.id);
-  if (patients.length < 3) return;
+  if (patients.length < 3) return false;
   const ids = async (role: string) => (await pg.query<{ id: number }>("SELECT id FROM users WHERE role = $1 ORDER BY id", [role])).rows.map((r) => r.id);
   const docs = await ids("doctor");
   const nurses = await ids("nurse");
@@ -341,4 +341,58 @@ export async function seedDemoVisits(pg: PGlite) {
     [t2, `RX-${yy}${mm}-00003`, JSON.stringify([{ drug: "Paracetamol 500 mg tablet", dosage: "1 tablet", frequency: "Every 8 hours", duration: "3 days" }]), "Plenty of fluids.", ts(0, "10:15")]
   );
   await visit(p3, 0, "10:12", { status: "registered", queue: 3, complaint: "Sore throat" });
+  return true;
+}
+
+/**
+ * Demo telemedicine history (only when the chat_sessions table is empty): one
+ * ended doctor chat and one AI consultation awaiting doctor review, so the
+ * patient hub and the doctor live-chat console have content in the preview.
+ * Production starts empty.
+ */
+export async function seedDemoTelemed(pg: PGlite, demoSeeded: boolean) {
+  // Only a fresh DEMO database (seedDemoVisits just seeded) gets chat history —
+  // a production upgrade must not gain phantom conversations from a new table.
+  if (!demoSeeded) return;
+  const has = await pg.query("SELECT 1 FROM chat_sessions LIMIT 1");
+  if (has.rows.length) return;
+  const [patient] = (await pg.query<{ id: number }>("SELECT id FROM users WHERE email = 'musa.ibrahim@student.buk.edu.ng'")).rows;
+  const [doctor] = (await pg.query<{ id: number }>("SELECT id FROM users WHERE email = 'dr.bello@buk.edu.ng'")).rows;
+  const [reviewer] = (await pg.query<{ id: number }>("SELECT id FROM users WHERE role = 'doctor' ORDER BY id LIMIT 1")).rows;
+  if (!patient) return;
+
+  const ts = (daysAgo: number, hm: string) => `${pastDate(daysAgo)} ${hm}:00+01`;
+  async function msg(session: number, role: string, sender: number | null, body: string, at: string) {
+    await pg.query("INSERT INTO chat_messages (session_id, sender_role, sender_id, body, created_at) VALUES ($1,$2,$3,$4,$5)", [session, role, sender, body, at]);
+  }
+
+  // Ended doctor chat (yesterday)
+  const chat = (await pg.query<{ id: number }>(
+    "INSERT INTO chat_sessions (patient_id, doctor_id, channel, status, created_at, answered_at, closed_at, closed_reason) VALUES ($1,$2,'doctor','closed',$3,$4,$5,$6) RETURNING id",
+    [patient.id, doctor?.id ?? null, ts(1, "14:02"), ts(1, "14:06"), ts(1, "14:21"), "chat ended"]
+  )).rows[0].id;
+  await msg(chat, "system", null, "Looking for an available doctor…", ts(1, "14:02"));
+  await msg(chat, "system", null, `${doctor ? "Dr. Aisha Bello" : "A doctor"} joined the conversation.`, ts(1, "14:06"));
+  await msg(chat, "patient", patient.id, "Good afternoon doctor. Since last night I have a mild headache and my nose is blocked.", ts(1, "14:07"));
+  await msg(chat, "doctor", doctor?.id ?? null, "Good afternoon. Any fever, cough or sore throat as well?", ts(1, "14:09"));
+  await msg(chat, "patient", patient.id, "No fever that I noticed, just the blocked nose in the morning.", ts(1, "14:10"));
+  await msg(chat, "doctor", doctor?.id ?? null, "That sounds like a common cold. Rest, plenty of fluids, and paracetamol if the headache troubles you. If you develop fever or it lasts beyond five days, come to the clinic for a check.", ts(1, "14:13"));
+  await msg(chat, "patient", patient.id, "Thank you very much, doctor.", ts(1, "14:14"));
+  await msg(chat, "system", null, "The doctor ended the chat.", ts(1, "14:21"));
+
+  // AI consultation awaiting review (this morning)
+  const ai = (await pg.query<{ id: number }>(
+    "INSERT INTO chat_sessions (patient_id, channel, status, created_at) VALUES ($1,'ai','active',$2) RETURNING id",
+    [patient.id, ts(0, "08:41")]
+  )).rows[0].id;
+  await msg(ai, "system", null, "You are now chatting with the BUK Clinic AI health assistant. It offers general guidance only — it cannot diagnose or prescribe. A doctor reviews AI consultations.", ts(0, "08:41"));
+  await msg(ai, "patient", patient.id, "I have had a mild sore throat and sneezing since yesterday. No fever. What can I do?", ts(0, "08:42"));
+  await msg(ai, "system", null, "Demo note: the AI assistant replies with a live Grok API key configured (GROK_API_KEY). This preview conversation shows the expected counselling style.", ts(0, "08:42"));
+  await msg(ai, "patient", patient.id, "Understood — general advice only please.", ts(0, "08:43"));
+  await msg(ai, "system", null, `Demo preview of an AI reply (counselling style):
+That sounds like a common cold. Rest, take plenty of warm fluids, and salt-water gargles can ease the sore throat. Watch for fever above 38 °C, severe throat pain or difficulty swallowing — then come to the clinic.
+SUMMARY: Sore throat and sneezing for one day, no fever. Advised rest, warm fluids and gargles; to visit the clinic if red flags appear.`, ts(0, "08:44"));
+  await pg.query("UPDATE chat_sessions SET ai_verdict = NULL, ai_reviewed_by = NULL WHERE id = $1", [ai]);
+  // reviewer placeholder keeps the review list non-empty on fresh previews
+  void reviewer;
 }

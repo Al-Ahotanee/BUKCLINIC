@@ -1,0 +1,229 @@
+import { query } from "./db";
+import type { ChatMessage, ChatSessionSummary } from "./telemed-types";
+
+// ── Presence ─────────────────────────────────────────────────────────────────
+// A doctor is "online" when their dashboard heartbeat is fresh (< 90 s) and they
+// have not switched to away (accepting_chats = false).
+
+export const ONLINE_WINDOW_MS = 90_000;
+
+export async function heartbeat(userId: number, accepting: boolean) {
+  await query(
+    `INSERT INTO user_presence (user_id, last_seen, accepting_chats, updated_at)
+     VALUES ($1, NOW(), $2, NOW())
+     ON CONFLICT (user_id) DO UPDATE SET last_seen = NOW(), accepting_chats = $2, updated_at = NOW()`,
+    [userId, accepting]
+  );
+}
+
+export async function onlineDoctors() {
+  return query<{ id: number; name: string; specialization: string | null }>(
+    `SELECT u.id, u.name, u.specialization
+     FROM user_presence p JOIN users u ON u.id = p.user_id
+     WHERE u.role = 'doctor' AND u.active = TRUE
+       AND p.accepting_chats = TRUE AND p.last_seen > NOW() - INTERVAL '90 seconds'
+     ORDER BY u.name`
+  );
+}
+
+// ── Sessions ─────────────────────────────────────────────────────────────────
+
+const SESSION_SELECT = `
+  SELECT s.id, s.patient_id, s.doctor_id, s.channel, s.status,
+         s.created_at::text AS created_at, s.answered_at::text AS answered_at, s.closed_at::text AS closed_at,
+         trim(pu.name) AS patient_name, p.patient_no, trim(du.name) AS doctor_name,
+         (SELECT body FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+         (SELECT created_at::text FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_at,
+         (SELECT COUNT(*)::int FROM chat_messages m WHERE m.session_id = s.id AND m.sender_role <> 'system') AS message_count,
+         s.ai_verdict, s.ai_reviewed_at::text AS ai_reviewed_at, trim(ru.name) AS ai_reviewer_name
+  FROM chat_sessions s
+  JOIN users pu ON pu.id = s.patient_id
+  LEFT JOIN users du ON du.id = s.doctor_id
+  LEFT JOIN users ru ON ru.id = s.ai_reviewed_by
+  LEFT JOIN patients p ON p.user_id = s.patient_id`;
+
+export async function sessionsFor(user: { id: number; role: string }) {
+  if (user.role === "doctor") {
+    return query<ChatSessionSummary>(
+      `${SESSION_SELECT}
+       WHERE s.doctor_id = $1 AND s.status IN ('waiting','active')
+          OR (s.channel = 'ai' AND s.status = 'active')
+       ORDER BY (s.status = 'active') DESC, COALESCE(s.answered_at, s.created_at) DESC LIMIT 40`,
+      [user.id]
+    );
+  }
+  if (user.role === "admin") {
+    return query<ChatSessionSummary>(
+      `${SESSION_SELECT} ORDER BY COALESCE(s.answered_at, s.created_at) DESC LIMIT 40`
+    );
+  }
+  return query<ChatSessionSummary>(
+    `${SESSION_SELECT} WHERE s.patient_id = $1 ORDER BY COALESCE(s.answered_at, s.created_at) DESC LIMIT 40`,
+    [user.id]
+  );
+}
+
+export async function getSession(id: number) {
+  const rows = await query<ChatSessionSummary & { patient_photo?: string | null }>(
+    `${SESSION_SELECT.replace("SELECT s.id,", "SELECT p.photo_url AS patient_photo, s.id,")}
+     WHERE s.id = $1`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+export async function getSessionMessages(sessionId: number, afterId = 0) {
+  return query<ChatMessage>(
+    `SELECT id, session_id, sender_role, sender_id, body, created_at::text AS created_at
+     FROM chat_messages WHERE session_id = $1 AND id > $2 ORDER BY id LIMIT 200`,
+    [sessionId, afterId]
+  );
+}
+
+export async function addMessage(sessionId: number, role: string, senderId: number | null, body: string) {
+  await query("INSERT INTO chat_messages (session_id, sender_role, sender_id, body) VALUES ($1, $2, $3, $4)", [
+    sessionId,
+    role,
+    senderId,
+    body,
+  ]);
+}
+
+export async function addSystemMessage(sessionId: number, body: string) {
+  await addMessage(sessionId, "system", null, body);
+}
+
+/** Access: the patient who owns it, the assigned doctor, or any doctor/admin reviewing an AI session. */
+export function canAccessSession(
+  user: { id: number; role: string },
+  s: { patient_id: number; doctor_id: number | null; channel: string }
+) {
+  if (user.id === s.patient_id) return true;
+  if (user.role === "admin") return true;
+  if (user.role === "doctor" && (s.doctor_id === user.id || s.channel === "ai")) return true;
+  return false;
+}
+
+/**
+ * Assign the oldest waiting doctor-chat to a free doctor. Returns the session id, or null.
+ * "Free" = online (or being called from their own action) and no active session assigned yet.
+ */
+export async function assignWaitingSessions(doctorId: number): Promise<number | null> {
+  const busy = await query<{ n: number }>("SELECT COUNT(*)::int AS n FROM chat_sessions WHERE doctor_id = $1 AND status = 'active'", [doctorId]);
+  if (busy[0].n > 0) return null;
+  const next = await query<{ id: number }>(
+    "SELECT id FROM chat_sessions WHERE status = 'waiting' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+  );
+  if (!next.length) return null;
+  const [doctor] = await query<{ name: string }>("SELECT name FROM users WHERE id = $1", [doctorId]);
+  await query(
+    "UPDATE chat_sessions SET status = 'active', doctor_id = $1, answered_at = NOW() WHERE id = $2 AND status = 'waiting'",
+    [doctorId, next[0].id]
+  );
+  await addSystemMessage(next[0].id, `${doctor?.name ?? "A doctor"} joined the conversation.`);
+  return next[0].id;
+}
+
+/** Create a doctor-chat for a patient (one open chat at a time); auto-assign a free online doctor if possible. */
+export async function createDoctorSession(patientId: number) {
+  const open = await query<{ id: number }>(
+    "SELECT id FROM chat_sessions WHERE patient_id = $1 AND channel = 'doctor' AND status IN ('waiting','active')",
+    [patientId]
+  );
+  if (open.length) return { existing: true, sessionId: open[0].id as number };
+  const rows = await query<{ id: number }>(
+    "INSERT INTO chat_sessions (patient_id, channel, status) VALUES ($1, 'doctor', 'waiting') RETURNING id",
+    [patientId]
+  );
+  const sessionId = rows[0].id;
+  await addSystemMessage(sessionId, "Looking for an available doctor…");
+  // Auto-route to a free online doctor right away.
+  const doctors = await onlineDoctors();
+  for (const d of doctors) {
+    const assigned = await assignWaitingSessions(d.id);
+    if (assigned === sessionId) break;
+  }
+  return { existing: false, sessionId };
+}
+
+// ── AI health assistant (xAI Grok, OpenAI-compatible API) ─────────────────────
+
+export const AI_MAX_MESSAGE_LEN = 2000;
+export const AI_MAX_SESSION_MESSAGES = 60;
+
+export function grokConfig() {
+  const key = process.env.GROK_API_KEY || process.env.XAI_API_KEY || "";
+  const model = process.env.GROK_MODEL || "grok-4-fast-free";
+  const baseUrl = (process.env.GROK_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
+  return { key, model, baseUrl, enabled: Boolean(key) };
+}
+
+export function aiSystemPrompt() {
+  const today = new Date().toISOString().slice(0, 10);
+  return [
+    "You are the AI health assistant of the University Clinic of Bayero University, Kano (BUK).",
+    `Today is ${today}. You provide general health counselling to university patients over a private telemedicine channel.`,
+    "",
+    "RULES (strict):",
+    "1. You are NOT a doctor. You never give a definitive diagnosis, never prescribe medication, never suggest doses or prescription drugs, and never order lab tests.",
+    "2. Give general health information, safe self-care guidance (rest, fluids, oral hygiene, wound cleaning, etc.) and clear advice on WHEN to seek care.",
+    "3. Ask up to two short clarifying questions when key information is missing (duration, severity, fever, other symptoms).",
+    "4. RED FLAGS — if the message mentions chest pain, difficulty breathing, severe bleeding, fainting, confusion, stiff neck with fever, pregnancy complications, poisoning, or thoughts of self-harm, tell the patient to come to the clinic or seek emergency care IMMEDIATELY and say so first.",
+    "5. Be warm, brief and clear; use plain English at a Nigerian university reading level. Keep replies under 200 words unless asked for detail.",
+    "6. Always remind the patient that a human doctor must review and approve any diagnosis or prescription.",
+    '7. When the consultation seems complete, end your reply with a line starting with "SUMMARY:" followed by 3-5 short lines the clinic doctor will review (symptoms, advice given, recommendation).',
+    "8. Never request payments, passwords, matric numbers or other identity details.",
+  ].join("\n");
+}
+
+interface GrokChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export async function callGrok(history: { sender_role: string; body: string }[]): Promise<string> {
+  const { key, model, baseUrl } = grokConfig();
+  const messages: GrokChatMessage[] = [
+    { role: "system", content: aiSystemPrompt() },
+    ...history
+      .filter((m) => m.sender_role === "patient" || m.sender_role === "ai")
+      .slice(-20)
+      .map((m) => ({ role: (m.sender_role === "patient" ? "user" : "assistant") as "user" | "assistant", content: m.body })),
+  ];
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 700 }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Grok API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error("Grok API returned an empty reply");
+  return reply;
+}
+
+/** One open AI session per patient; reuse the latest. */
+export async function ensureAiSession(patientId: number) {
+  const open = await query<{ id: number }>(
+    "SELECT id FROM chat_sessions WHERE patient_id = $1 AND channel = 'ai' AND status = 'active' ORDER BY id DESC LIMIT 1",
+    [patientId]
+  );
+  if (open.length) return { sessionId: open[0].id as number, created: false };
+  const rows = await query<{ id: number }>(
+    "INSERT INTO chat_sessions (patient_id, channel, status) VALUES ($1, 'ai', 'active') RETURNING id",
+    [patientId]
+  );
+  await addSystemMessage(
+    rows[0].id,
+    "You are now chatting with the BUK Clinic AI health assistant. It offers general guidance only — it cannot diagnose or prescribe. A doctor reviews AI consultations."
+  );
+  return { sessionId: rows[0].id as number, created: true };
+}
+
+export function aiNotConfiguredMessage() {
+  return "The AI health assistant is not configured on this deployment yet (GROK_API_KEY missing). Set the environment variable to enable it — meanwhile you can start a doctor chat instead.";
+}

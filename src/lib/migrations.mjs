@@ -314,6 +314,41 @@ export const MIGRATIONS = [
        ON CONFLICT (key) DO NOTHING`,
     ],
   },
+  {
+    id: "011_telemedicine",
+    // Live chat with a doctor (auto-routed to free online doctors) + AI health assistant sessions.
+    // chat_messages.sender_role: patient | doctor | ai | system (system = routing/review notices).
+    statements: [
+      `CREATE TABLE IF NOT EXISTS user_presence (
+        user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        accepting_chats BOOLEAN NOT NULL DEFAULT TRUE,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE TABLE IF NOT EXISTS chat_sessions (
+        id SERIAL PRIMARY KEY,
+        patient_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        doctor_id INT REFERENCES users(id) ON DELETE SET NULL,
+        channel TEXT NOT NULL DEFAULT 'doctor' CHECK (channel IN ('doctor','ai')),
+        status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','active','closed','abandoned')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        answered_at TIMESTAMPTZ,
+        closed_at TIMESTAMPTZ,
+        closed_reason TEXT,
+        ai_verdict TEXT CHECK (ai_verdict IS NULL OR ai_verdict IN ('self_care_ok','needs_in_person')),
+        ai_reviewed_by INT REFERENCES users(id) ON DELETE SET NULL,
+        ai_reviewed_at TIMESTAMPTZ)`,
+      `CREATE TABLE IF NOT EXISTS chat_messages (
+        id BIGSERIAL PRIMARY KEY,
+        session_id INT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        sender_role TEXT NOT NULL CHECK (sender_role IN ('patient','doctor','ai','system')),
+        sender_id INT REFERENCES users(id) ON DELETE SET NULL,
+        body TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_msgs_session ON chat_messages (session_id, id)`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_sessions_doctor ON chat_sessions (doctor_id, status)`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_sessions_channel_status ON chat_sessions (channel, status)`,
+    ],
+  },
 ];
 
 /** exec(text, params?) must return a Promise of an array of row objects. */
