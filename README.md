@@ -10,8 +10,9 @@ Consultation Management System for BUK Clinic.*
 ## What it does
 
 **Patients (portal)**
-- Self-registration with matric number (or registration at the records desk, which also covers staff and dependants)
+- Self-registration with matric number, passport photo upload, (or registration at the records desk, which also covers staff and dependants)
 - Book / reschedule / cancel appointments; in-person or online consultation
+- **Telemedicine** — three consultation channels: video call, live chat auto-routed to a free online doctor (queue + switch-to-AI while waiting), and an AI health assistant (counselling only, doctor-reviewed). Full-page immersive chat window
 - **My health record**: visits, vitals, lab results, prescriptions, certificates, follow-up dates — a printable summary
 - **My bills**: invoice status and printable receipts; private one-to-one messaging with doctors
 
@@ -21,7 +22,8 @@ Consultation Management System for BUK Clinic.*
 - **Nursing station** — triage with vitals + BMI + abnormal-vital warnings, priority, nursing notes,
   immunisations, queue
 - **Doctor** — patient queue, consultation (SOAP notes, ICD-10 diagnoses), prescriptions, lab requests,
-  referrals, medical certificates, video consultation, full patient chart
+  referrals, medical certificates, video consultation, live chat console (auto-routing + AI consult
+  reviews with verdicts), full patient chart
 - **Laboratory** — worklist, sample collection, result entry with flags, printable lab reports
 - **Pharmacy** — dispensing with allergy warnings and stock deduction, formulary + stock ledger
 - **Administrator** — users & roles (lockout, password reset), doctor schedules, price list, reports
@@ -44,6 +46,8 @@ reach the patient; every record access is written to the audit log.
   `DATABASE_URL` is unset
 - **JWT cookie auth** (`jose`, httpOnly) + bcryptjs hashing; login lockout after 5 failures
 - **Jitsi** video consultation (JaaS tokens when configured; public meet.jit.si otherwise)
+- **xAI Grok** API for the telemedicine AI health assistant (`GROK_API_KEY`, OpenAI-compatible endpoint; runs
+  without a key — patients get a clear "not configured" notice)
 - Versioned, idempotent migrations run automatically on first query (`src/lib/migrations.mjs`)
 
 ## Run locally (embedded demo database — no setup)
@@ -110,6 +114,26 @@ run without a cloud: `node scripts/sync-neon.mjs --pglite-target=/tmp/rehearsal`
 optional `awaiting_lab` → optional `awaiting_pharmacy` → `completed` (or `cancelled`).
 Booked appointments feed the same flow at check-in.
 
+## Telemedicine (`/consult`, from the patient or doctor dashboard)
+
+Three ways to consult online:
+
+1. **Video consultation** — the existing booked-appointment flow with a Jitsi call (`/dashboard/call/[id]`).
+2. **Chat with a doctor** — the patient starts a chat that is automatically routed to a free doctor who is
+   online (dashboard heartbeat + `user_presence` table). If nobody is online the patient queues for the next
+   available doctor and can switch to the AI assistant while waiting; doctors see the waiting queue and their
+   active conversations in a live-chat console with an online/away toggle.
+3. **AI health assistant** — a Grok-powered chatbot (`GROK_API_KEY`, `GROK_MODEL`, `GROK_BASE_URL` — defaults to
+   the free `grok-4-fast-free` model on `https://api.x.ai/v1`). It is COUNSELLING ONLY: the system prompt
+   forbids diagnoses and prescriptions, always includes red-flag guidance, and ends consults with a SUMMARY.
+   A doctor must then review each AI consultation (approve self-care, or ask the patient to come in) — that
+   review is the gate before any of its advice becomes clinic-usable. Without an API key the UI shows a clear
+   "not configured" notice instead of AI replies.
+
+The chat is a fully immersed window (`/consult/chat?session=<id>`): own top bar, full viewport height,
+3-second polling for new messages and status changes, patient photo avatars, waiting-room banner, and a
+doctor review bar on AI sessions. Schema: `chat_sessions`, `chat_messages`, `user_presence` (migration 011).
+
 ## Project layout
 
 ```
@@ -123,7 +147,7 @@ scripts/            migrate.mjs · sync-neon.mjs (data → Neon) · neon-setup.s
 
 ## Verification
 
-`bash scripts/e2e.sh` (with `npx next start` running) is a 37-check API regression on a fresh
+`bash scripts/e2e.sh` (with `npx next start` running) is a 49-check API regression on a fresh
 database: every role login, the full visit workflow (check-in → triage → consultation → lab →
 pharmacy → billing), reports, audit, and patient-privacy checks. `npx tsc --noEmit` and
 `npx eslint <changed files>` should stay clean.

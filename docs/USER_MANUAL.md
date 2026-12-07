@@ -13,8 +13,9 @@ Every screen below is reached from the left sidebar after logging in at `/login`
 | **My health record** | Your visits, vitals taken at triage, lab results (once completed), prescriptions sent to you, certificates and referrals issued to you, follow-up dates and vaccinations. **Print summary** makes an A4 PDF copy. |
 | **Prescriptions** | Prescriptions the doctor has sent — open the formal clinic form and print/save it. |
 | **My bills** | Each clinic invoice: total, paid, balance. Open it to view or print it; each payment has a printable receipt. |
+| **Consult online** | The telemedicine hub. Three channels: **Video consultation** (your booked online visit), **Chat with a doctor** (live chat, automatically connected to the next free doctor who is online — if nobody is online you queue and can switch to the AI assistant while you wait), and **AI health assistant** (instant general guidance — counselling only, never a diagnosis or prescription). The chat opens as a full window; messages update every few seconds. |
 | **Messages** | Private one-to-one chat with clinic doctors (8-second polling). |
-| **Profile** | Phone number and password change. |
+| **Profile** | Phone number, passport photo and password change. |
 
 Privacy: you only ever see your own data. The doctor's private clinical notes are never shown to you.
 Every access to your record is logged.
@@ -50,6 +51,7 @@ You cannot see clinical notes — only demographics and billing.
 | **Consultation** | Tabs: **Notes** (complaint, history, examination, treatment plan, advice, follow-up date, private notes), **Diagnosis** (ICD-10 picker with search), **Rx** (prescription with formulary autocomplete — *Send to pharmacy* releases it), **Labs** (request tests; print the lab report when results are back), **Nursing** (read nursing notes), **Docs** (issue medical certificates and referral letters, reprint them). **Finish** routes the visit: awaiting lab → awaiting pharmacy → completed. |
 | **Patients** | Full patient chart: summary, visits timeline, vitals trend chart, labs, medicines, vaccines, documents. **Print summary** (A4, includes nursing notes). |
 | **Consultations / messages** | Online consultation records and secure messaging; online visits join a Jitsi video room (you are the moderator). |
+| **Live chat** | The telemedicine console. Keep the page open while available — your heartbeat marks you online and waiting patients are routed to you automatically (toggle *online/away*). Shows the waiting queue (accept), your active conversations, and **AI consultations awaiting review** — read the exchange, then mark *Approve self-care* or *Call patient in*; the patient sees the verdict in the chat. |
 | **Follow-ups** | Follow-up worklist. |
 
 ## 5. Laboratory
