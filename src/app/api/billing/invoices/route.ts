@@ -7,7 +7,8 @@ import type { InvoiceSummary } from "@/lib/billing-types";
 
 export const dynamic = "force-dynamic";
 
-// List: ?status=open|partial|paid|waived|void|unpaid(open+partial)  &q=<invoice no / patient name / patient no>  &visit_id=N (max 200 rows, newest first)
+// List: ?status=open|partial|paid|waived|void|unpaid(open+partial)  &q=<invoice no / patient name / patient no>  &visit_id=N
+// Paginated for huge ledgers: ?limit=<1..100> (default 50) &offset= (returns { invoices, total }), newest first.
 export async function GET(req: Request) {
   const { error } = await requireRole("records", "admin");
   if (error) return error;
@@ -24,8 +25,18 @@ export async function GET(req: Request) {
   }
   const visitId = Number(sp.get("visit_id"));
   if (visitId) { args.push(visitId); where.push(`i.visit_id = $${args.length}`); }
-  const rows = await query<InvoiceSummary>(`${INVOICE_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY i.id DESC LIMIT 200`, args);
-  return json({ invoices: rows.map((r) => ({ ...r, created_at: isoTs(r.created_at) })) });
+  const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";
+  const limit = Math.min(Math.max(Number(sp.get("limit")) || 50, 1), 100);
+  const offset = Math.max(Number(sp.get("offset")) || 0, 0);
+  const [{ count }] = await query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM invoices i JOIN patients p ON p.id = i.patient_id ${whereSql}`,
+    args
+  );
+  const rows = await query<InvoiceSummary>(
+    `${INVOICE_SELECT} ${whereSql} ORDER BY i.id DESC LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
+    [...args, limit, offset]
+  );
+  return json({ invoices: rows.map((r) => ({ ...r, created_at: isoTs(r.created_at) })), total: count });
 }
 
 // Create the invoice of a visit from what the visit generated: { visit_id }. One live invoice per visit (409 with its id if it exists).

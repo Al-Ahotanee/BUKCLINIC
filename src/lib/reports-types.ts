@@ -28,7 +28,7 @@ export type AuditRow = {
   created_at: string;
 };
 
-export type AuditPage = { rows: AuditRow[]; next_before: number | null; actions: string[] };
+export type AuditPage = { rows: AuditRow[]; total: number; actions: string[] };
 
 export const MAX_REPORT_DAYS = 366;
 

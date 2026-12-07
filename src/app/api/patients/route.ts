@@ -7,21 +7,27 @@ import type { Patient } from "@/lib/patients-types";
 
 export const dynamic = "force-dynamic";
 
-// Search patients: ?q=name | patient number | matric / staff number | phone. Staff only.
+// Search patients: ?q=name | patient number | matric / staff number | phone.
+// Paginated for huge registries: ?limit=<1..100> (default 50) &offset= (returns { patients, total }).
 export async function GET(req: Request) {
   const { user, error } = await requireRole("records", "nurse", "doctor", "admin");
   if (error) return error;
-  const q = (new URL(req.url).searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
+  const sp = new URL(req.url).searchParams;
+  const q = (sp.get("q") || "").trim().toLowerCase().slice(0, 80);
   const like = `%${q}%`;
+  const limit = Math.min(Math.max(Number(sp.get("limit")) || 50, 1), 100);
+  const offset = Math.max(Number(sp.get("offset")) || 0, 0);
+  const where = `p.active = TRUE AND ($1 = '' OR lower(p.first_name || ' ' || coalesce(p.other_names,'') || ' ' || p.last_name) LIKE $2
+     OR lower(p.patient_no) LIKE $2 OR lower(coalesce(p.id_no,'')) LIKE $2 OR coalesce(p.phone,'') LIKE $2)`;
+  const [{ count }] = await query<{ count: number }>(`SELECT count(*)::int AS count FROM patients p WHERE ${where}`, [q, like]);
   const rows = await query<Patient>(
     `SELECT ${PATIENT_COLUMNS} FROM patients p
-     WHERE p.active = TRUE AND ($1 = '' OR lower(p.first_name || ' ' || coalesce(p.other_names,'') || ' ' || p.last_name) LIKE $2
-        OR lower(p.patient_no) LIKE $2 OR lower(coalesce(p.id_no,'')) LIKE $2 OR coalesce(p.phone,'') LIKE $2)
-     ORDER BY p.created_at DESC, p.id DESC LIMIT 50`,
-    [q, like]
+     WHERE ${where}
+     ORDER BY p.created_at DESC, p.id DESC LIMIT $3 OFFSET $4`,
+    [q, like, limit, offset]
   );
   if (q) await audit(user!, "search", "patient", null, q);
-  return json({ patients: rows });
+  return json({ patients: rows, total: count });
 }
 
 // Register a patient. Optionally creates a patient-portal login: { portal_email, portal_password }.
