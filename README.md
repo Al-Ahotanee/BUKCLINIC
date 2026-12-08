@@ -46,7 +46,7 @@ reach the patient; every record access is written to the audit log.
   `DATABASE_URL` is unset
 - **JWT cookie auth** (`jose`, httpOnly) + bcryptjs hashing; login lockout after 5 failures
 - **Jitsi** video consultation (JaaS tokens when configured; public meet.jit.si otherwise)
-- **xAI Grok** API for the telemedicine AI health assistant (`GROK_API_KEY`, OpenAI-compatible endpoint; runs
+- **Google Gemini** API (free tier) for the telemedicine AI health assistant (`GEMINI_API_KEY`; runs
   without a key — patients get a clear "not configured" notice)
 - Versioned, idempotent migrations run automatically on first query (`src/lib/migrations.mjs`)
 
@@ -123,8 +123,8 @@ Three ways to consult online:
    online (dashboard heartbeat + `user_presence` table). If nobody is online the patient queues for the next
    available doctor and can switch to the AI assistant while waiting; doctors see the waiting queue and their
    active conversations in a live-chat console with an online/away toggle.
-3. **AI health assistant** — a Grok-powered chatbot (`GROK_API_KEY`, `GROK_MODEL`, `GROK_BASE_URL` — defaults to
-   the free `grok-4-fast-free` model on `https://api.x.ai/v1`). It is COUNSELLING ONLY: the system prompt
+3. **AI health assistant** — a Gemini-powered chatbot (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE_URL` — defaults to
+   the free-tier `gemini-3.8-flash` model on `https://generativelanguage.googleapis.com/v1beta`). It is COUNSELLING ONLY: the system prompt
    forbids diagnoses and prescriptions, always includes red-flag guidance, and ends consults with a SUMMARY.
    A doctor must then review each AI consultation (approve self-care, or ask the patient to come in) — that
    review is the gate before any of its advice becomes clinic-usable. Without an API key the UI shows a clear

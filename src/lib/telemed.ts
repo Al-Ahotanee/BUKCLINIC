@@ -146,15 +146,15 @@ export async function createDoctorSession(patientId: number) {
   return { existing: false, sessionId };
 }
 
-// ── AI health assistant (xAI Grok, OpenAI-compatible API) ─────────────────────
+// ── AI health assistant (Google Gemini API, free tier) ─────────────────────
 
 export const AI_MAX_MESSAGE_LEN = 2000;
 export const AI_MAX_SESSION_MESSAGES = 60;
 
-export function grokConfig() {
-  const key = process.env.GROK_API_KEY || process.env.XAI_API_KEY || "";
-  const model = process.env.GROK_MODEL || "grok-4-fast-free";
-  const baseUrl = (process.env.GROK_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
+export function geminiConfig() {
+  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const baseUrl = (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
   return { key, model, baseUrl, enabled: Boolean(key) };
 }
 
@@ -176,33 +176,40 @@ export function aiSystemPrompt() {
   ].join("\n");
 }
 
-interface GrokChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
+interface GeminiContent {
+  role: "user" | "model";
+  parts: { text: string }[];
 }
 
-export async function callGrok(history: { sender_role: string; body: string }[]): Promise<string> {
-  const { key, model, baseUrl } = grokConfig();
-  const messages: GrokChatMessage[] = [
-    { role: "system", content: aiSystemPrompt() },
-    ...history
-      .filter((m) => m.sender_role === "patient" || m.sender_role === "ai")
-      .slice(-20)
-      .map((m) => ({ role: (m.sender_role === "patient" ? "user" : "assistant") as "user" | "assistant", content: m.body })),
-  ];
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+// Calls the Gemini generateContent REST endpoint (free tier of the Gemini API,
+// key from aistudio.google.com). History is mapped onto the user/model turn
+// format; the counselling rules travel as the system instruction.
+export async function callGemini(history: { sender_role: string; body: string }[]): Promise<string> {
+  const { key, model, baseUrl } = geminiConfig();
+  const contents: GeminiContent[] = history
+    .filter((m) => m.sender_role === "patient" || m.sender_role === "ai")
+    .slice(-20)
+    .map((m) => ({
+      role: (m.sender_role === "patient" ? "user" : "model") as "user" | "model",
+      parts: [{ text: m.body }],
+    }));
+  const res = await fetch(`${baseUrl}/models/${model}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 700 }),
-    signal: AbortSignal.timeout(20_000),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: aiSystemPrompt() }] },
+      contents,
+      generationConfig: { temperature: 0.4, maxOutputTokens: 1600 },
+    }),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Grok API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
+    throw new Error(`Gemini API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const reply = data.choices?.[0]?.message?.content?.trim();
-  if (!reply) throw new Error("Grok API returned an empty reply");
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const reply = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
+  if (!reply) throw new Error("Gemini API returned an empty reply");
   return reply;
 }
 
@@ -225,5 +232,5 @@ export async function ensureAiSession(patientId: number) {
 }
 
 export function aiNotConfiguredMessage() {
-  return "The AI health assistant is not configured on this deployment yet (GROK_API_KEY missing). Set the environment variable to enable it — meanwhile you can start a doctor chat instead.";
+  return "The AI health assistant is not configured on this deployment yet (GEMINI_API_KEY missing). Set the environment variable to enable it — meanwhile you can start a doctor chat instead.";
 }

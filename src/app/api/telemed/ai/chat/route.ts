@@ -2,15 +2,15 @@ import { requireRole, fail, json } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import {
   getSession, getSessionMessages, canAccessSession, addMessage,
-  ensureAiSession, callGrok, grokConfig, aiNotConfiguredMessage,
+  ensureAiSession, callGemini, geminiConfig, aiNotConfiguredMessage,
   AI_MAX_MESSAGE_LEN, AI_MAX_SESSION_MESSAGES,
 } from "@/lib/telemed";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30; // Grok can take a while; Vercel default would cut it off.
+export const maxDuration = 30; // Gemini can take a while; Vercel default would cut it off.
 
 // Patient: send a message to the AI health assistant (counselling only — no prescriptions).
-// With no GROK_API_KEY configured the reply is a clear system notice, so the UI still works.
+// With no GEMINI_API_KEY configured the reply is a clear system notice, so the UI still works.
 export async function POST(req: Request) {
   const { user, error } = await requireRole("patient");
   if (error) return error;
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
   await addMessage(sessionId, "patient", user!.id, message);
 
-  const cfg = grokConfig();
+  const cfg = geminiConfig();
   if (!cfg.enabled) {
     const notice = aiNotConfiguredMessage();
     await addMessage(sessionId, "system", null, notice);
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
 
   try {
     const all = await getSessionMessages(sessionId);
-    const reply = await callGrok(all);
+    const reply = await callGemini(all);
     await addMessage(sessionId, "ai", null, reply);
     await audit(user!, "ai_consult", "chat_session", sessionId, message.slice(0, 80));
     return json({ ok: true, configured: true, messages: await getSessionMessages(sessionId) });

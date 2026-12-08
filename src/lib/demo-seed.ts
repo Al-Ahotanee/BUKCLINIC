@@ -387,7 +387,7 @@ export async function seedDemoTelemed(pg: PGlite, demoSeeded: boolean) {
   )).rows[0].id;
   await msg(ai, "system", null, "You are now chatting with the BUK Clinic AI health assistant. It offers general guidance only — it cannot diagnose or prescribe. A doctor reviews AI consultations.", ts(0, "08:41"));
   await msg(ai, "patient", patient.id, "I have had a mild sore throat and sneezing since yesterday. No fever. What can I do?", ts(0, "08:42"));
-  await msg(ai, "system", null, "Demo note: the AI assistant replies with a live Grok API key configured (GROK_API_KEY). This preview conversation shows the expected counselling style.", ts(0, "08:42"));
+  await msg(ai, "system", null, "Demo note: the AI assistant replies with a live Gemini API key configured (GEMINI_API_KEY). This preview conversation shows the expected counselling style.", ts(0, "08:42"));
   await msg(ai, "patient", patient.id, "Understood — general advice only please.", ts(0, "08:43"));
   await msg(ai, "system", null, `Demo preview of an AI reply (counselling style):
 That sounds like a common cold. Rest, take plenty of warm fluids, and salt-water gargles can ease the sore throat. Watch for fever above 38 °C, severe throat pain or difficulty swallowing — then come to the clinic.
