@@ -160,11 +160,39 @@ export function geminiConfig() {
 
 // Fallback engine — free Groq API (OpenAI-compatible), used automatically when
 // Gemini is unconfigured, unavailable, busy or out of quota.
+// NOTE: Groq shut llama-3.3-70b-versatile and llama-3.1-8b-instant down for the
+// free tier on 2026-08-16 (deprecated models return 404/410). The free-tier
+// production text models now are openai/gpt-oss-120b and openai/gpt-oss-20b —
+// re-check console.groq.com/docs/models if this default ever 404s.
 export function groqConfig() {
   const key = process.env.GROQ_API_KEY || "";
-  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
   const baseUrl = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
   return { key, model, baseUrl, enabled: Boolean(key) };
+}
+
+// Turn a failed provider response into a SHORT reason the patient can read —
+// e.g. "Gemini 503 — The model is currently experiencing high demand". Raw
+// JSON bodies used to be dumped into the system message and the route sliced
+// them at 160 chars, which silently hid the Groq part of "Gemini … | Groq …".
+function providerReason(label: string, status: number, body: string) {
+  let msg = "";
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: string }; message?: string };
+    msg = parsed?.error?.message || parsed?.message || "";
+  } catch {
+    msg = body || "";
+  }
+  msg = msg.replace(/\s+/g, " ").trim().slice(0, 110);
+  return `${label} ${status}${msg ? ` — ${msg}` : ""}`;
+}
+
+// fetch() rejects (timeout/DNS/offline) before we ever get a status — map that
+// to a short provider-labelled reason too, so callAi() can aggregate cleanly.
+function networkReason(label: string, e: unknown) {
+  const raw = e instanceof Error ? e.message : String(e);
+  const kind = /timeout|abort/i.test(raw) ? "timed out" : "network error";
+  return `${label} ${kind}`;
 }
 
 export function aiConfig() {
@@ -208,23 +236,28 @@ export async function callGemini(history: { sender_role: string; body: string }[
       role: (m.sender_role === "patient" ? "user" : "model") as "user" | "model",
       parts: [{ text: m.body }],
     }));
-  const res = await fetch(`${baseUrl}/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: aiSystemPrompt() }] },
-      contents,
-      generationConfig: { temperature: 0.4, maxOutputTokens: 1600 },
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: aiSystemPrompt() }] },
+        contents,
+        generationConfig: { temperature: 0.4, maxOutputTokens: 1600 },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (e) {
+    throw new Error(networkReason("Gemini", e));
+  }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Gemini API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
+    throw new Error(providerReason("Gemini", res.status, detail));
   }
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   const reply = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
-  if (!reply) throw new Error("Gemini API returned an empty reply");
+  if (!reply) throw new Error("Gemini returned an empty reply");
   return reply;
 }
 
@@ -239,19 +272,26 @@ export async function callGroq(history: { sender_role: string; body: string }[])
       .slice(-20)
       .map((m) => ({ role: (m.sender_role === "patient" ? "user" : "assistant") as "user" | "assistant", content: m.body })),
   ];
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 700 }),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      // gpt-oss models are reasoning models: reasoning tokens count towards the
+      // completion budget, so keep it generous (700 could starve the visible text).
+      body: JSON.stringify({ model, messages, temperature: 0.4, max_completion_tokens: 1600 }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    throw new Error(networkReason("Groq", e));
+  }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new Error(`Groq API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
+    throw new Error(providerReason("Groq", res.status, detail));
   }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const reply = data.choices?.[0]?.message?.content?.trim();
-  if (!reply) throw new Error("Groq API returned an empty reply");
+  if (!reply) throw new Error("Groq returned an empty reply");
   return reply;
 }
 
@@ -259,24 +299,32 @@ export type AiProvider = "gemini" | "groq";
 
 // Unified AI entry point: Gemini first; if it is not configured, busy, out of
 // quota or errors in any way, the Groq fallback takes over. Throws only when
-// every configured provider has failed (or none is configured).
+// every configured provider has failed (or none is configured). The thrown
+// message aggregates SHORT per-provider reasons — always including an explicit
+// "not configured" note for a provider whose key is missing, so a patient (or
+// admin) can see exactly why the fallback did or didn't happen.
 export async function callAi(history: { sender_role: string; body: string }[]): Promise<{ reply: string; provider: AiProvider; errors: string[] }> {
+  const gemini = geminiConfig();
+  const groq = groqConfig();
   const errors: string[] = [];
-  if (geminiConfig().enabled) {
+  if (gemini.enabled) {
     try {
       return { reply: await callGemini(history), provider: "gemini", errors };
     } catch (e) {
       errors.push(e instanceof Error ? e.message : "Gemini failed");
     }
   }
-  if (groqConfig().enabled) {
+  if (groq.enabled) {
     try {
       return { reply: await callGroq(history), provider: "groq", errors };
     } catch (e) {
       errors.push(e instanceof Error ? e.message : "Groq failed");
     }
+  } else {
+    errors.push("Groq fallback not configured (GROQ_API_KEY missing — free key at console.groq.com/keys)");
   }
-  throw new Error(errors.join(" | ") || "No AI provider is configured");
+  if (!gemini.enabled && !groq.enabled) errors.unshift("no AI key configured");
+  throw new Error(errors.join(" · "));
 }
 
 /** One open AI session per patient; reuse the latest. */

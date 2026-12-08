@@ -55,8 +55,11 @@ export async function POST(req: Request) {
     await audit(user!, "ai_consult", "chat_session", sessionId, `${message.slice(0, 70)} [${provider}]`);
     return json({ ok: true, configured: true, provider, messages: await getSessionMessages(sessionId) });
   } catch (e) {
+    // callAi() already aggregates SHORT per-provider reasons (e.g. "Gemini 503 —
+    // high demand · Groq fallback not configured (GROQ_API_KEY missing)"). Show
+    // them — the old 160-char slice hid the Groq half of every combined failure.
     const detail = e instanceof Error ? e.message : "The AI service did not respond";
-    await addMessage(sessionId, "system", null, `The AI assistant could not answer just now (${detail.slice(0, 160)}). Please try again or start a doctor chat.`);
-    return json({ ok: false, error: "The AI assistant could not answer. Try again.", messages: await getSessionMessages(sessionId) }, 502);
+    await addMessage(sessionId, "system", null, `The AI assistant could not answer just now (${detail.slice(0, 300)}). Please try again or start a doctor chat.`);
+    return json({ ok: false, error: "The AI assistant could not answer. Try again.", detail: detail.slice(0, 300), messages: await getSessionMessages(sessionId) }, 502);
   }
 }

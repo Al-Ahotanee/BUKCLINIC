@@ -126,8 +126,11 @@ Three ways to consult online:
    active conversations in a live-chat console with an online/away toggle.
 3. **AI health assistant** — a Gemini-powered chatbot with automatic Groq fallback (`GEMINI_API_KEY` / `GEMINI_MODEL` /
    `GEMINI_BASE_URL` default `gemini-3.8-flash`; `GROQ_API_KEY` / `GROQ_MODEL` / `GROQ_BASE_URL` default
-   `llama-3.3-70b-versatile` on `https://api.groq.com/openai/v1`). If Gemini is unconfigured, busy or out of
-   quota, the reply is served by Groq instead — the patient just sees the answer. It is COUNSELLING ONLY: the system prompt
+   `openai/gpt-oss-120b` on `https://api.groq.com/openai/v1` — Groq retired `llama-3.3-70b-versatile` for the
+   free tier on 2026-08-16). If Gemini is unconfigured, busy or out of quota, the reply is served by Groq
+   instead — the patient just sees the answer. If BOTH fail, the system pill names each provider's short
+   reason (e.g. "Gemini 503 — high demand · Groq fallback not configured (GROQ_API_KEY missing)"). It is
+   COUNSELLING ONLY: the system prompt
    forbids diagnoses and prescriptions, always includes red-flag guidance, and ends consults with a SUMMARY.
    A doctor must then review each AI consultation (approve self-care, or ask the patient to come in) — that
    review is the gate before any of its advice becomes clinic-usable. Without an API key the UI shows a clear
