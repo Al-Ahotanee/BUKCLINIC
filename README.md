@@ -46,8 +46,9 @@ reach the patient; every record access is written to the audit log.
   `DATABASE_URL` is unset
 - **JWT cookie auth** (`jose`, httpOnly) + bcryptjs hashing; login lockout after 5 failures
 - **Jitsi** video consultation (JaaS tokens when configured; public meet.jit.si otherwise)
-- **Google Gemini** API (free tier) for the telemedicine AI health assistant (`GEMINI_API_KEY`; runs
-  without a key — patients get a clear "not configured" notice)
+- **Google Gemini** API (free tier) for the telemedicine AI health assistant (`GEMINI_API_KEY`), with
+  **Groq** (free, OpenAI-compatible) as an automatic fallback when Gemini is unavailable or out of quota
+  (`GROQ_API_KEY`); runs without any key — patients get a clear "not configured" notice)
 - Versioned, idempotent migrations run automatically on first query (`src/lib/migrations.mjs`)
 
 ## Run locally (embedded demo database — no setup)
@@ -123,8 +124,10 @@ Three ways to consult online:
    online (dashboard heartbeat + `user_presence` table). If nobody is online the patient queues for the next
    available doctor and can switch to the AI assistant while waiting; doctors see the waiting queue and their
    active conversations in a live-chat console with an online/away toggle.
-3. **AI health assistant** — a Gemini-powered chatbot (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE_URL` — defaults to
-   the free-tier `gemini-3.8-flash` model on `https://generativelanguage.googleapis.com/v1beta`). It is COUNSELLING ONLY: the system prompt
+3. **AI health assistant** — a Gemini-powered chatbot with automatic Groq fallback (`GEMINI_API_KEY` / `GEMINI_MODEL` /
+   `GEMINI_BASE_URL` default `gemini-3.8-flash`; `GROQ_API_KEY` / `GROQ_MODEL` / `GROQ_BASE_URL` default
+   `llama-3.3-70b-versatile` on `https://api.groq.com/openai/v1`). If Gemini is unconfigured, busy or out of
+   quota, the reply is served by Groq instead — the patient just sees the answer. It is COUNSELLING ONLY: the system prompt
    forbids diagnoses and prescriptions, always includes red-flag guidance, and ends consults with a SUMMARY.
    A doctor must then review each AI consultation (approve self-care, or ask the patient to come in) — that
    review is the gate before any of its advice becomes clinic-usable. Without an API key the UI shows a clear

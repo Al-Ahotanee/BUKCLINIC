@@ -146,7 +146,7 @@ export async function createDoctorSession(patientId: number) {
   return { existing: false, sessionId };
 }
 
-// ── AI health assistant (Google Gemini API, free tier) ─────────────────────
+// ── AI health assistant (Google Gemini primary + Groq fallback, free tiers) ──
 
 export const AI_MAX_MESSAGE_LEN = 2000;
 export const AI_MAX_SESSION_MESSAGES = 60;
@@ -156,6 +156,21 @@ export function geminiConfig() {
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const baseUrl = (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
   return { key, model, baseUrl, enabled: Boolean(key) };
+}
+
+// Fallback engine — free Groq API (OpenAI-compatible), used automatically when
+// Gemini is unconfigured, unavailable, busy or out of quota.
+export function groqConfig() {
+  const key = process.env.GROQ_API_KEY || "";
+  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const baseUrl = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+  return { key, model, baseUrl, enabled: Boolean(key) };
+}
+
+export function aiConfig() {
+  const gemini = geminiConfig();
+  const groq = groqConfig();
+  return { gemini, groq, enabled: gemini.enabled || groq.enabled };
 }
 
 export function aiSystemPrompt() {
@@ -201,7 +216,7 @@ export async function callGemini(history: { sender_role: string; body: string }[
       contents,
       generationConfig: { temperature: 0.4, maxOutputTokens: 1600 },
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -211,6 +226,57 @@ export async function callGemini(history: { sender_role: string; body: string }[
   const reply = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
   if (!reply) throw new Error("Gemini API returned an empty reply");
   return reply;
+}
+
+// Fallback call — Groq's OpenAI-compatible chat completions endpoint (free tier,
+// key from console.groq.com). Same history, same counselling system prompt.
+export async function callGroq(history: { sender_role: string; body: string }[]): Promise<string> {
+  const { key, model, baseUrl } = groqConfig();
+  const messages = [
+    { role: "system", content: aiSystemPrompt() },
+    ...history
+      .filter((m) => m.sender_role === "patient" || m.sender_role === "ai")
+      .slice(-20)
+      .map((m) => ({ role: (m.sender_role === "patient" ? "user" : "assistant") as "user" | "assistant", content: m.body })),
+  ];
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: 700 }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Groq API ${res.status}${detail ? `: ${detail.slice(0, 180)}` : ""}`);
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error("Groq API returned an empty reply");
+  return reply;
+}
+
+export type AiProvider = "gemini" | "groq";
+
+// Unified AI entry point: Gemini first; if it is not configured, busy, out of
+// quota or errors in any way, the Groq fallback takes over. Throws only when
+// every configured provider has failed (or none is configured).
+export async function callAi(history: { sender_role: string; body: string }[]): Promise<{ reply: string; provider: AiProvider; errors: string[] }> {
+  const errors: string[] = [];
+  if (geminiConfig().enabled) {
+    try {
+      return { reply: await callGemini(history), provider: "gemini", errors };
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : "Gemini failed");
+    }
+  }
+  if (groqConfig().enabled) {
+    try {
+      return { reply: await callGroq(history), provider: "groq", errors };
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : "Groq failed");
+    }
+  }
+  throw new Error(errors.join(" | ") || "No AI provider is configured");
 }
 
 /** One open AI session per patient; reuse the latest. */
@@ -232,5 +298,5 @@ export async function ensureAiSession(patientId: number) {
 }
 
 export function aiNotConfiguredMessage() {
-  return "The AI health assistant is not configured on this deployment yet (GEMINI_API_KEY missing). Set the environment variable to enable it — meanwhile you can start a doctor chat instead.";
+  return "The AI health assistant is not configured on this deployment yet (set GEMINI_API_KEY or GROQ_API_KEY to enable it). Meanwhile you can start a doctor chat instead.";
 }

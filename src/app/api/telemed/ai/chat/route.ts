@@ -2,7 +2,7 @@ import { requireRole, fail, json } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import {
   getSession, getSessionMessages, canAccessSession, addMessage,
-  ensureAiSession, callGemini, geminiConfig, aiNotConfiguredMessage,
+  ensureAiSession, callAi, aiConfig, aiNotConfiguredMessage,
   AI_MAX_MESSAGE_LEN, AI_MAX_SESSION_MESSAGES,
 } from "@/lib/telemed";
 
@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30; // Gemini can take a while; Vercel default would cut it off.
 
 // Patient: send a message to the AI health assistant (counselling only — no prescriptions).
-// With no GEMINI_API_KEY configured the reply is a clear system notice, so the UI still works.
+// Providers: Gemini first, automatic Groq fallback (quota/busy/outage). With no
+// GEMINI_API_KEY and no GROQ_API_KEY configured the reply is a clear system notice.
 export async function POST(req: Request) {
   const { user, error } = await requireRole("patient");
   if (error) return error;
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
 
   await addMessage(sessionId, "patient", user!.id, message);
 
-  const cfg = geminiConfig();
+  const cfg = aiConfig();
   if (!cfg.enabled) {
     const notice = aiNotConfiguredMessage();
     await addMessage(sessionId, "system", null, notice);
@@ -49,10 +50,10 @@ export async function POST(req: Request) {
 
   try {
     const all = await getSessionMessages(sessionId);
-    const reply = await callGemini(all);
+    const { reply, provider } = await callAi(all);
     await addMessage(sessionId, "ai", null, reply);
-    await audit(user!, "ai_consult", "chat_session", sessionId, message.slice(0, 80));
-    return json({ ok: true, configured: true, messages: await getSessionMessages(sessionId) });
+    await audit(user!, "ai_consult", "chat_session", sessionId, `${message.slice(0, 70)} [${provider}]`);
+    return json({ ok: true, configured: true, provider, messages: await getSessionMessages(sessionId) });
   } catch (e) {
     const detail = e instanceof Error ? e.message : "The AI service did not respond";
     await addMessage(sessionId, "system", null, `The AI assistant could not answer just now (${detail.slice(0, 160)}). Please try again or start a doctor chat.`);
