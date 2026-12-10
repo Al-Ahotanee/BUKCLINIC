@@ -41,15 +41,10 @@ export const STAFF_SECTIONS: Record<StaffRoleKey, Array<{ key: StaffSection; lab
   ],
 };
 
-// Modules planned for each role (see docs/TODO.md). Marked as they are delivered.
-const MODULES: Record<StaffRoleKey, Array<{ icon: React.ComponentType<{ className?: string }>; title: string; desc: string }>> = {
-  records: [],
-  nurse: [
-    { icon: Stethoscope, title: "Immunisation records", desc: "Record vaccines given and the next dose due." },
-  ],
-  lab: [],
-  pharmacist: [],
-};
+export function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 
 export function StaffDash({ user, section }: { user: SessionUser; section: StaffSection; setSection: (s: StaffSection) => void }) {
   const role = user.role as StaffRoleKey;
@@ -79,7 +74,7 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Welcome, {user.name.split(" ")[0]}</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{greeting()}, {user.name.split(" ")[0]}</h2>
         <p className="text-sm text-muted-foreground">{PORTAL_LABEL[role]} · Bayero University Clinic</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -88,23 +83,6 @@ export function StaffDash({ user, section }: { user: SessionUser; section: Staff
         <StatCard icon={Stethoscope} label="Waiting now" value={s?.waiting ?? 0} loading={!s} tone="amber" />
         <StatCard icon={CalendarDays} label="Appointments today" value={s?.appointments_today ?? 0} loading={!s} />
       </div>
-      {MODULES[role].length > 0 && (
-      <div className="rounded-xl border bg-card p-5">
-        <h3 className="font-semibold">Coming next for your role</h3>
-        <p className="mb-4 text-sm text-muted-foreground">Being added in stages. Each one appears in the menu as soon as it is ready.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {MODULES[role].map((m) => (
-            <div key={m.title} className="flex gap-3 rounded-lg border p-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><m.icon className="h-4 w-4 text-primary" /></span>
-              <div>
-                <p className="text-sm font-semibold">{m.title}</p>
-                <p className="text-xs text-muted-foreground">{m.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      )}
     </div>
   );
 }

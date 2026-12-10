@@ -38,6 +38,7 @@ import { AdminDash, ADMIN_SECTIONS, type AdminSection } from "./admin-dash";
 import { StaffDash, STAFF_SECTIONS, type StaffSection } from "./staff-dash";
 import { PORTAL_LABEL, type Role } from "@/lib/roles";
 import { NotificationsBell } from "./notifications-bell";
+import { CommandPalette } from "./command-palette";
 
 type AnySection = StudentSection | DoctorSection | AdminSection | StaffSection;
 
@@ -62,8 +63,33 @@ const ROLE_LABEL = PORTAL_LABEL;
 
 export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () => void }) {
   const items = NAV[user.role];
-  const [section, setSection] = useState<AnySection>(items[0].key as AnySection);
+  const validKeys = items.filter((i) => !i.href).map((i) => i.key as string);
+  const [section, setSectionState] = useState<AnySection>(() => {
+    const fromHash = typeof window !== "undefined" ? window.location.hash.replace(/^#/, "") : "";
+    return (validKeys.includes(fromHash) ? fromHash : items[0].key) as AnySection;
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Keep the open section in the URL (#queue, #billing…) so refresh and the browser Back button keep your place.
+  const setSection = (key: AnySection) => {
+    setSectionState(key);
+    if (typeof window !== "undefined" && window.location.hash !== `#${key}`) {
+      window.history.pushState(null, "", `#${key}`);
+    }
+    window.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    const onHash = () => {
+      const h = window.location.hash.replace(/^#/, "");
+      setSectionState((validKeys.includes(h) ? h : items[0].key) as AnySection);
+    };
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onHash);
+    };
+  }, []);
   const current = items.find((i) => i.key === section) ?? items[0];
 
   const nav = (extra?: { badge?: number }) => (
@@ -82,9 +108,9 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
           </>
         );
         const cls =
-          "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors " +
+          "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary " +
           (active
-            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+            ? "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
             : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground");
         if (item.href) {
           return (
@@ -142,6 +168,12 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
 
   return (
     <div className="flex min-h-screen bg-background">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to content
+      </a>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
         {sidebarInner(0)}
@@ -170,6 +202,7 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
+            <CommandPalette items={items} onSelect={(k) => setSection(k as AnySection)} onLogout={onLogout} />
             <ThemeToggle />
             <NotificationsBell />
             <DropdownMenu>
@@ -219,7 +252,7 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
         </header>
 
         {/* Content */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6 lg:py-8">
           {user.must_change_password && section !== "profile" && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
               <span>An administrator reset your password. Please choose a new password now.</span>
