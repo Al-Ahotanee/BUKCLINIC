@@ -165,7 +165,7 @@ Management System for BUK Clinic.** Design reference: `docs/SYSTEM_DESIGN.md`. H
 ## R24 — UX refinement release (Dec 2026) — work in small pushed batches
 Goal: enhancements + UI polish on top of the finished R0–R23 system. Do the first unchecked batch; tick it, commit, push.
 - [x] B1 Shell & navigation: URL-hash persisted section (refresh/back keeps place), Ctrl/Cmd+K command palette (jump to any section), skip-to-content link + focus ring, time-of-day greeting, active-nav accent bar, fresh site metadata (was still "appointment" wording), remove stale "Coming next" card
-- [ ] B2 Session safety: idle-timeout warning dialog + auto logout (clinical data on shared desktops)
+- [x] B2 Session safety: idle-timeout warning dialog + auto logout (clinical data on shared desktops)
 - [ ] B3 Role overview widgets: live queue snapshot, pending labs, pending prescriptions, low-stock count, quick-action buttons (extend /api/clinic/summary, no migration)
 - [ ] B4 Prescribing safety: drug–allergy warning when a prescribed drug name matches the patient's recorded allergies (client-side, non-blocking)
 - [ ] B5 Patient portal: "Add to calendar" (.ics) for appointments + follow-ups, next-appointment hero card

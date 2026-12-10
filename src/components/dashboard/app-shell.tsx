@@ -39,6 +39,7 @@ import { StaffDash, STAFF_SECTIONS, type StaffSection } from "./staff-dash";
 import { PORTAL_LABEL, type Role } from "@/lib/roles";
 import { NotificationsBell } from "./notifications-bell";
 import { CommandPalette } from "./command-palette";
+import { IdleGuard } from "./idle-guard";
 
 type AnySection = StudentSection | DoctorSection | AdminSection | StaffSection;
 
@@ -168,6 +169,7 @@ export function AppShell({ user, onLogout }: { user: SessionUser; onLogout: () =
 
   return (
     <div className="flex min-h-screen bg-background">
+      <IdleGuard onLogout={onLogout} />
       <a
         href="#main-content"
         className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
