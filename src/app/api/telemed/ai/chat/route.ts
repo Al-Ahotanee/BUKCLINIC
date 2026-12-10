@@ -3,8 +3,9 @@ import { audit } from "@/lib/audit";
 import {
   getSession, getSessionMessages, canAccessSession, addMessage,
   ensureAiSession, callAi, aiConfig, aiNotConfiguredMessage,
-  AI_MAX_MESSAGE_LEN, AI_MAX_SESSION_MESSAGES,
+  AI_MAX_MESSAGE_LEN, AI_MAX_SESSION_MESSAGES, AI_SCOPE_REFUSAL,
 } from "@/lib/telemed";
+import { checkAiScope } from "@/lib/ai-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30; // Gemini can take a while; Vercel default would cut it off.
@@ -40,6 +41,17 @@ export async function POST(req: Request) {
   }
 
   await addMessage(sessionId, "patient", user!.id, message);
+
+  // Health-only scope: clearly off-topic questions (politics, sport, betting, …)
+  // get the fixed refusal WITHOUT calling Gemini/Groq — works even with no AI key
+  // configured and saves free-tier quota. Subtler off-topic questions are refused
+  // by the model itself (rule 0 of aiSystemPrompt).
+  const scope = checkAiScope(message);
+  if (!scope.inScope) {
+    await addMessage(sessionId, "ai", null, AI_SCOPE_REFUSAL);
+    await audit(user!, "ai_offtopic", "chat_session", sessionId, `${message.slice(0, 70)} [blocked: ${scope.matched}]`);
+    return json({ ok: true, configured: aiConfig().enabled, provider: "scope_guard", off_topic: true, messages: await getSessionMessages(sessionId) });
+  }
 
   const cfg = aiConfig();
   if (!cfg.enabled) {

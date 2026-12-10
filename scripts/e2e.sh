@@ -95,6 +95,8 @@ ok "$(curl -s -b /tmp/e2e-patient.txt "$BASE/api/telemed/sessions/$TS/messages?a
 ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/sessions/$TS/close $J -d '{}' | rg -c '"status":"closed"')" 1 "chat closed by patient"
 A=$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/session | rg -o '"id":[0-9]+' | head -1 | cut -d: -f2)
 ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/chat $J -d "{\"session_id\":$A,\"message\":\"Mild sore throat, no fever\"}" | rg -c 'GEMINI_API_KEY or GROQ_API_KEY|AI')" 1 "AI chat replies (not-configured notice without a key)"
+ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/chat $J -d "{\"session_id\":$A,\"message\":\"Who will win the next presidential election?\"}" | rg -c 'scope_guard')" 1 "AI refuses off-topic (politics) question"
+ok "$(curl -s -b /tmp/e2e-patient.txt -X POST $BASE/api/telemed/ai/chat $J -d "{\"session_id\":$A,\"message\":\"Arsenal vs Chelsea prediction\"}" | rg -c 'scope_guard')" 1 "AI refuses off-topic (sport) question"
 ok "$(curl -s -b /tmp/e2e-doctor.txt -X POST $BASE/api/telemed/ai/review $J -d "{\"session_id\":$A,\"verdict\":\"self_care_ok\"}" | rg -c '\"self_care_ok\"')" 1 "doctor reviews AI consultation"
 ok "$(curl -s -o /dev/null -w "%{http_code}" -b /tmp/e2e-patient.txt $BASE/api/telemed/sessions)" 200 "patient session list"
 ok "$(curl -s -o /dev/null -w "%{http_code}" -b /tmp/e2e-patient.txt $BASE/consult)" 200 "telemedicine hub page renders"
